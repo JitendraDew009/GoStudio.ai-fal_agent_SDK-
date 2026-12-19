@@ -3,48 +3,80 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useState,
   type ReactNode,
 } from "react";
 
 import type { Conversation } from "@/types/conversation";
 
-// Shared project data
+type ProjectSession = {
+  file: File;
+  previewUrl: string;
+  project: Conversation | null;
+};
+
 type ProjectContextType = {
   activeProject: Conversation | null;
+  selectedFile: File | null;
+  previewUrl: string | null;
   openProject: (project: Conversation) => void;
+  selectProduct: (file: File) => void;
   clearProject: () => void;
 };
 
-// Create context
 const ProjectContext = createContext<ProjectContextType | null>(
   null
 );
 
-// Provider component
 export function ProjectProvider({
   children,
 }: {
   children: ReactNode;
 }) {
-  const [activeProject, setActiveProject] =
-    useState<Conversation | null>(null);
+  const [session, setSession] =
+    useState<ProjectSession | null>(null);
 
-  // Open saved project
+  // Release unused preview URLs
+  useEffect(() => {
+    if (!session) return;
+
+    return () => {
+      URL.revokeObjectURL(session.previewUrl);
+    };
+  }, [session]);
+
+  // Restore saved project
   function openProject(project: Conversation) {
-    setActiveProject(project);
+    setSession({
+      file: project.productImage,
+      previewUrl: URL.createObjectURL(project.productImage),
+      project,
+    });
   }
 
-  // Clear current project
+  // Start with a newly selected product
+  function selectProduct(file: File) {
+    setSession({
+      file,
+      previewUrl: URL.createObjectURL(file),
+      project: null,
+    });
+  }
+
+  // Clear current workspace
   function clearProject() {
-    setActiveProject(null);
+    setSession(null);
   }
 
   return (
     <ProjectContext.Provider
       value={{
-        activeProject,
+        activeProject: session?.project ?? null,
+        selectedFile: session?.file ?? null,
+        previewUrl: session?.previewUrl ?? null,
         openProject,
+        selectProduct,
         clearProject,
       }}
     >
@@ -53,7 +85,6 @@ export function ProjectProvider({
   );
 }
 
-// Custom React Hook
 export function useProject() {
   const context = useContext(ProjectContext);
 

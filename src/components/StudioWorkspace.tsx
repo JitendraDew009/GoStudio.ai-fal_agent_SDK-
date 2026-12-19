@@ -1,26 +1,26 @@
 "use client";
 
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useState, type ChangeEvent } from "react";
+
 import ProductUpload from "./ProductUpload";
 import StudioCanvas from "./StudioCanvas";
 import ChatPanel from "./ChatPanel";
 
+import { useProject } from "@/context/ProjectContext";
+
 export default function StudioWorkspace() {
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const {
+    selectedFile,
+    previewUrl,
+    selectProduct,
+    clearProject,
+  } = useProject();
+
   const [error, setError] = useState("");
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
-  // Release unused image URLs
-  useEffect(() => {
-    if (!previewUrl) return;
-
-    return () => {
-      URL.revokeObjectURL(previewUrl);
-    };
-  }, [previewUrl]);
-
-  // Handle product image selection
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+  function handleFileChange(
+    event: ChangeEvent<HTMLInputElement>
+  ) {
     const file = event.target.files?.[0];
 
     if (!file) return;
@@ -44,18 +44,15 @@ export default function StudioWorkspace() {
     }
 
     setError("");
-    setSelectedFile(file);
-    setPreviewUrl(URL.createObjectURL(file));
+    selectProduct(file);
   }
 
-  // Remove current product
   function handleRemove() {
-    setSelectedFile(null);
-    setPreviewUrl(null);
+    clearProject();
     setError("");
   }
 
-  // Initial upload screen
+  // Upload screen
   if (!selectedFile || !previewUrl) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
@@ -80,7 +77,7 @@ export default function StudioWorkspace() {
     );
   }
 
-  // Product studio workspace
+  // Studio workspace
   return (
     <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col">
