@@ -2,6 +2,7 @@
 import StudioCanvas from "./StudioCanvas";
 import { useEffect, useState, type ChangeEvent } from "react";
 import ProductUpload from "./ProductUpload";
+import ChatPanel from "./ChatPanel";
 
 export default function StudioWorkspace() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -87,16 +88,7 @@ return (
         </p>
       )}
     </div>
-
-    <aside className="border-t border-border bg-surface p-8 lg:border-t-0 lg:border-l">
-      <h2 className="text-xl font-semibold tracking-tight">
-        Creative assistant
-      </h2>
-
-      <p className="mt-3 text-sm leading-6 text-muted">
-        What would you like to create with your product?
-      </p>
-    </aside>
+    <ChatPanel key={previewUrl} />
   </div>
 );
 }
