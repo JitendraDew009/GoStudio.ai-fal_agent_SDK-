@@ -1,5 +1,5 @@
 import Header from "@/components/Header";
-import ProductUpload from "@/components/ProductUpload";
+import StudioWorkspace from "@/components/StudioWorkspace";
 
 export default function Home() {
   return (
@@ -17,7 +17,7 @@ export default function Home() {
           </p>
         </div>
 
-        <ProductUpload />
+        <StudioWorkspace />
       </main>
     </div>
   );
