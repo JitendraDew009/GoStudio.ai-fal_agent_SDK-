@@ -1,6 +1,7 @@
 "use client";
 import SaveProjectButton from "./SaveProjectButton";
-
+import { useProject } from "@/context/ProjectContext";
+import type { GenerationState } from "@/types/generation";
 import type { ConversationMessage,} from "@/types/conversation";
 import { useReducer, useState } from "react";
 
@@ -30,16 +31,27 @@ export default function ClarificationPanel({
   messages,
 }: ClarificationPanelProps) {
   // Creative brief state
-  const [brief, setBrief] = useState<CreativeBrief>({
+const { activeProject } = useProject();
+
+const [brief, setBrief] = useState<CreativeBrief>(
+  activeProject?.brief ?? {
     ...initialCreativeBrief,
     prompt,
-  });
+  }
+);
 
-  // Generation state management
-  const [generation, dispatch] = useReducer(
-    generationReducer,
-    initialGenerationState
-  );
+const restoredGeneration: GenerationState =
+  activeProject?.generationPrompt
+    ? {
+        status: "ready",
+        prompt: activeProject.generationPrompt,
+      }
+    : initialGenerationState;
+
+const [generation, dispatch] = useReducer(
+  generationReducer,
+  restoredGeneration
+);
 
   const question = getNextQuestion(brief);
 

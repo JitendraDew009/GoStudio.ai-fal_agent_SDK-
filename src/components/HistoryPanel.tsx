@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-
+import { useProject } from "@/context/ProjectContext";
 import { getAllConversations } from "@/lib/conversationService";
 
 import type { Conversation } from "@/types/conversation";
@@ -13,6 +13,7 @@ type HistoryProject = {
 };
 
 export default function HistoryPanel() {
+  const { openProject, selectedFile } = useProject();
   const [projects, setProjects] = useState<HistoryProject[]>([]);
 
   const [selectedProject, setSelectedProject] =
@@ -121,6 +122,28 @@ export default function HistoryPanel() {
           className="text-sm font-medium text-primary hover:underline"
         >
           ← All projects
+        </button>
+        
+        {/* Continue editing */}
+        <button
+        type="button"
+        onClick={(event) => {
+            if (
+            selectedFile &&
+            !window.confirm(
+                "Open saved project? Unsaved changes in the current workspace will be lost."
+            )
+            ) {
+            return;
+            }
+
+            openProject(conversation);
+
+            event.currentTarget.closest("dialog")?.close();
+        }}
+        className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90"
+        >
+        Continue editing →
         </button>
 
         {/* Project title */}

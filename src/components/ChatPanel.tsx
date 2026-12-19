@@ -1,4 +1,5 @@
 "use client";
+import { useProject } from "@/context/ProjectContext";
 import type {ConversationMessage,} from "@/types/conversation";
 import { useState, type FormEvent } from "react";
 import ClarificationPanel from "./ClarificationPanel";
@@ -36,7 +37,11 @@ export default function ChatPanel({
   selectedFile,
 }: ChatPanelProps) {
   const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const { activeProject } = useProject();
+
+  const [messages, setMessages] = useState<ChatMessage[]>(
+    activeProject?.messages ?? []
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
