@@ -14,11 +14,18 @@ type HistoryProject = {
 
 export default function HistoryPanel() {
   const [projects, setProjects] = useState<HistoryProject[]>([]);
+
+  const [selectedProject, setSelectedProject] =
+    useState<HistoryProject | null>(null);
+
   const [isLoading, setIsLoading] = useState(true);
+
   const [error, setError] = useState("");
 
+  // Load saved conversations
   useEffect(() => {
     let active = true;
+
     const imageUrls: string[] = [];
 
     async function loadProjects() {
@@ -77,7 +84,10 @@ export default function HistoryPanel() {
   // Error state
   if (error) {
     return (
-      <p role="alert" className="py-10 text-center text-sm text-red-600">
+      <p
+        role="alert"
+        className="py-10 text-center text-sm text-red-600"
+      >
         {error}
       </p>
     );
@@ -98,51 +108,197 @@ export default function HistoryPanel() {
     );
   }
 
-  // Saved projects
-  return (
-    <div className="space-y-3">
-      {projects.map(({ conversation, imageUrl }) => (
-        <article
-          key={conversation.id}
-          className="flex items-center gap-4 rounded-2xl border border-border bg-surface p-4"
+  // Selected project details
+  if (selectedProject) {
+    const { conversation, imageUrl } = selectedProject;
+
+    return (
+      <div className="space-y-6">
+        {/* Back button */}
+        <button
+          type="button"
+          onClick={() => setSelectedProject(null)}
+          className="text-sm font-medium text-primary hover:underline"
         >
-          {/* Product thumbnail */}
-          <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-background">
+          ← All projects
+        </button>
+
+        {/* Project title */}
+        <h3 className="text-lg font-semibold break-words">
+          {conversation.brief?.prompt || conversation.title}
+        </h3>
+
+        {/* Original product */}
+        <div>
+          <p className="mb-3 text-xs font-semibold tracking-widest text-muted uppercase">
+            Original product
+          </p>
+
+          <div className="relative h-56 overflow-hidden rounded-2xl border border-border bg-background">
             <Image
               src={imageUrl}
-              alt="Saved product"
+              alt="Saved original product"
               fill
               unoptimized
-              className="object-contain p-2"
+              className="object-contain p-4"
             />
           </div>
+        </div>
 
-          {/* Project details */}
-          <div className="min-w-0 flex-1">
-            <h3 className="line-clamp-2 text-sm font-semibold break-words">
-              {conversation.brief?.prompt || conversation.title}
-            </h3>
+        {/* Saved creative brief */}
+        {conversation.brief && (
+          <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5">
+            <h4 className="mb-4 text-sm font-semibold text-primary">
+              Creative brief
+            </h4>
 
-            <p className="mt-2 text-xs font-medium text-primary">
-              {conversation.brief?.platform}
-              {" · "}
-              {conversation.brief?.style}
-            </p>
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between gap-4">
+                <span className="text-muted">
+                  Platform
+                </span>
 
-            <p className="mt-2 text-xs text-muted">
-              {conversation.messages.length} messages
-              {" · "}
-              {new Date(
-                conversation.updatedAt
-              ).toLocaleDateString("en-IN", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              })}
-            </p>
+                <span className="font-medium">
+                  {conversation.brief.platform}
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-4">
+                <span className="text-muted">
+                  Visual style
+                </span>
+
+                <span className="font-medium">
+                  {conversation.brief.style}
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-4">
+                <span className="text-muted">
+                  Preserve product
+                </span>
+
+                <span className="font-medium">
+                  {conversation.brief.preserveProduct
+                    ? "Yes"
+                    : "No"}
+                </span>
+              </div>
+            </div>
           </div>
-        </article>
-      ))}
+        )}
+
+        {/* Previous chat messages */}
+        <div>
+          <h4 className="mb-4 text-sm font-semibold">
+            Conversation
+          </h4>
+
+          <div className="space-y-4">
+            {conversation.messages.map((message) => (
+              <div
+                key={message.id}
+                className={`flex ${
+                  message.role === "user"
+                    ? "justify-end"
+                    : "justify-start"
+                }`}
+              >
+                <div
+                  className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm break-words whitespace-pre-wrap ${
+                    message.role === "user"
+                      ? "rounded-br-sm bg-primary text-white"
+                      : "rounded-bl-sm bg-background text-foreground"
+                  }`}
+                >
+                  {message.role === "assistant" && (
+                    <p className="mb-1 text-xs font-medium text-muted">
+                      Assistant · Mock
+                    </p>
+                  )}
+
+                  {message.content}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Saved generation prompt */}
+        {conversation.generationPrompt && (
+          <details className="rounded-xl border border-border p-4">
+            <summary className="cursor-pointer text-sm font-medium text-primary">
+              View creative instructions
+            </summary>
+
+            <p className="mt-4 text-xs leading-6 break-words whitespace-pre-wrap text-muted">
+              {conversation.generationPrompt}
+            </p>
+          </details>
+        )}
+      </div>
+    );
+  }
+
+  // Saved projects list
+  return (
+    <div className="space-y-3">
+      {projects.map((project) => {
+        const { conversation, imageUrl } = project;
+
+        return (
+          <button
+            key={conversation.id}
+            type="button"
+            onClick={() => setSelectedProject(project)}
+            className="flex w-full items-center gap-4 rounded-2xl border border-border bg-surface p-4 text-left transition hover:border-primary hover:bg-background"
+          >
+            {/* Product thumbnail */}
+            <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-background">
+              <Image
+                src={imageUrl}
+                alt="Saved product"
+                fill
+                unoptimized
+                className="object-contain p-2"
+              />
+            </div>
+
+            {/* Project information */}
+            <div className="min-w-0 flex-1">
+              <h3 className="line-clamp-2 text-sm font-semibold break-words">
+                {conversation.brief?.prompt ||
+                  conversation.title}
+              </h3>
+
+              <p className="mt-2 text-xs font-medium text-primary">
+                {conversation.brief?.platform}
+                {" · "}
+                {conversation.brief?.style}
+              </p>
+
+              <p className="mt-2 text-xs text-muted">
+                {conversation.messages.length} messages
+                {" · "}
+                {new Date(
+                  conversation.updatedAt
+                ).toLocaleDateString("en-IN", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </p>
+            </div>
+
+            <span
+              aria-hidden="true"
+              className="text-xl text-muted"
+            >
+              →
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
