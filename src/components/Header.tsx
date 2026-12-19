@@ -1,9 +1,22 @@
 "use client";
-
+import { useProject } from "@/context/ProjectContext";
 import { useRef, useState } from "react";
 import HistoryPanel from "./HistoryPanel";
 
 export default function Header() {
+    const { selectedFile, clearProject } = useProject();
+
+    function handleNewProject() {
+    if (!selectedFile) return;
+
+    const confirmed = window.confirm(
+        "Start a new project? Unsaved changes will be lost. Saved projects will remain in History."
+    );
+
+    if (!confirmed) return;
+
+    clearProject();
+    }
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -45,9 +58,15 @@ export default function Header() {
               History
             </button>
 
-            <span className="hidden text-sm text-muted sm:block">
-              New project
-            </span>
+            <button
+                type="button"
+                onClick={handleNewProject}
+                disabled={!selectedFile}
+                aria-label="New project"
+                className="shrink-0 text-sm font-medium text-primary transition hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                + New<span className="hidden sm:inline"> project</span>
+            </button>
           </div>
         </div>
       </header>
