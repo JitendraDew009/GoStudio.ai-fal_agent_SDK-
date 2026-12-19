@@ -1,0 +1,62 @@
+import { getDatabase } from "./database";
+import type { Conversation } from "@/types/conversation";
+
+// Create or update a conversation
+export async function saveConversation(
+  conversation: Conversation
+): Promise<void> {
+  const db = await getDatabase();
+
+  try {
+    await db.put("conversations", {
+      ...conversation,
+      updatedAt: new Date().toISOString(),
+    });
+  } finally {
+    db.close();
+  }
+}
+
+// Retrieve all conversations
+export async function getAllConversations(): Promise<
+  Conversation[]
+> {
+  const db = await getDatabase();
+
+  try {
+    const conversations = await db.getAllFromIndex(
+      "conversations",
+      "by-updated"
+    );
+
+    return conversations.reverse();
+  } finally {
+    db.close();
+  }
+}
+
+// Retrieve a single conversation by ID
+export async function getConversationById(
+  id: string
+): Promise<Conversation | undefined> {
+  const db = await getDatabase();
+
+  try {
+    return await db.get("conversations", id);
+  } finally {
+    db.close();
+  }
+}
+
+// Delete a conversation
+export async function deleteConversation(
+  id: string
+): Promise<void> {
+  const db = await getDatabase();
+
+  try {
+    await db.delete("conversations", id);
+  } finally {
+    db.close();
+  }
+}
