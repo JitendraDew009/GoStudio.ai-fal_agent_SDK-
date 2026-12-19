@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-
+import ClarificationPanel from "./ClarificationPanel";
 // Props received from StudioWorkspace
 type ChatPanelProps = {
   selectedFile: File;
@@ -172,7 +172,12 @@ export default function ChatPanel({
           </div>
         ))}
 
-        {/* Loading indicator */}
+        {/* Creative clarification questions */}
+        {messages.some((item) => item.role === "assistant") && (
+            <ClarificationPanel prompt={messages[0].content} />
+        )}
+
+      {/* Loading indicator */}
         {isLoading && (
           <div
             role="status"
