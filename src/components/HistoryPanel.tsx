@@ -2,9 +2,13 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { useProject } from "@/context/ProjectContext";
-import { getAllConversations } from "@/lib/conversationService";
 
+import {
+  getAllConversations,
+  deleteConversation,
+} from "@/lib/conversationService";
+
+import { useProject } from "@/context/ProjectContext";
 import type { Conversation } from "@/types/conversation";
 
 type HistoryProject = {
@@ -14,34 +18,39 @@ type HistoryProject = {
 
 export default function HistoryPanel() {
   const { openProject, selectedFile } = useProject();
+
+  // History states
   const [projects, setProjects] = useState<HistoryProject[]>([]);
 
   const [selectedProject, setSelectedProject] =
     useState<HistoryProject | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
-
   const [error, setError] = useState("");
 
-  // Load saved conversations
-  useEffect(() => {
-    let active = true;
+  // Delete states
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
-    const imageUrls: string[] = [];
+  // Load saved projects from IndexedDB
+  useEffect(() => {
+    let cancelled = false;
+
+    const objectUrls: string[] = [];
 
     async function loadProjects() {
       try {
         const conversations = await getAllConversations();
 
-        if (!active) return;
+        if (cancelled) return;
 
-        const savedProjects = conversations.map(
+        const historyProjects = conversations.map(
           (conversation) => {
             const imageUrl = URL.createObjectURL(
               conversation.productImage
             );
 
-            imageUrls.push(imageUrl);
+            objectUrls.push(imageUrl);
 
             return {
               conversation,
@@ -50,60 +59,112 @@ export default function HistoryPanel() {
           }
         );
 
-        setProjects(savedProjects);
+        setProjects(historyProjects);
       } catch {
-        if (active) {
-          setError("Unable to load saved projects.");
+        if (!cancelled) {
+          setError(
+            "Could not load saved projects. Please try again."
+          );
         }
       } finally {
-        if (active) {
+        if (!cancelled) {
           setIsLoading(false);
         }
       }
     }
 
-    loadProjects();
+    void loadProjects();
 
+    // Clean up image URLs
     return () => {
-      active = false;
+      cancelled = true;
 
-      imageUrls.forEach((url) => {
+      objectUrls.forEach((url) => {
         URL.revokeObjectURL(url);
       });
     };
   }, []);
 
+  // Delete saved project
+  async function handleDeleteProject() {
+    if (!selectedProject || isDeleting) return;
+
+    const projectId = selectedProject.conversation.id;
+
+    const confirmed = window.confirm(
+      "Delete this saved project? This action cannot be undone."
+    );
+
+    if (!confirmed) return;
+
+    setIsDeleting(true);
+    setDeleteError("");
+
+    try {
+      await deleteConversation(projectId);
+
+      setProjects((previous) =>
+        previous.filter(
+          (project) => project.conversation.id !== projectId
+        )
+      );
+
+      setSelectedProject(null);
+    } catch {
+      setDeleteError(
+        "Could not delete the project. Please try again."
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
   // Loading state
   if (isLoading) {
     return (
-      <p className="py-10 text-center text-sm text-muted">
-        Loading projects...
-      </p>
+      <div className="py-12 text-center">
+        <p
+          role="status"
+          className="text-sm text-muted"
+        >
+          Loading saved projects...
+        </p>
+      </div>
     );
   }
 
   // Error state
   if (error) {
     return (
-      <p
-        role="alert"
-        className="py-10 text-center text-sm text-red-600"
-      >
-        {error}
-      </p>
+      <div className="rounded-xl border border-red-200 bg-red-50 p-5">
+        <p
+          role="alert"
+          className="text-sm text-red-600"
+        >
+          {error}
+        </p>
+      </div>
     );
   }
 
-  // Empty history
+  // Empty history state
   if (projects.length === 0) {
     return (
-      <div className="py-16 text-center">
-        <h3 className="font-medium">
+      <div className="rounded-2xl border border-dashed border-border bg-background p-8 text-center">
+        <div
+          aria-hidden="true"
+          className="mb-4 text-3xl text-primary"
+        >
+          ◈
+        </div>
+
+        <h3 className="text-lg font-semibold">
           No saved projects yet
         </h3>
 
-        <p className="mt-2 text-sm text-muted">
-          Save your first creative brief to see it here.
+        <p className="mt-2 text-sm leading-6 text-muted">
+          Save a project to revisit your conversations
+          and creative preferences here.
         </p>
       </div>
     );
@@ -115,67 +176,111 @@ export default function HistoryPanel() {
 
     return (
       <div className="space-y-6">
+
         {/* Back button */}
         <button
           type="button"
-          onClick={() => setSelectedProject(null)}
-          className="text-sm font-medium text-primary hover:underline"
+          disabled={isDeleting}
+          onClick={() => {
+            setSelectedProject(null);
+            setDeleteError("");
+          }}
+          className="text-sm font-medium text-primary transition hover:underline disabled:opacity-50"
         >
           ← All projects
         </button>
-        
+
         {/* Continue editing */}
         <button
-        type="button"
-        onClick={(event) => {
+          type="button"
+          disabled={isDeleting}
+          onClick={(event) => {
             if (
-            selectedFile &&
-            !window.confirm(
+              selectedFile &&
+              !window.confirm(
                 "Open saved project? Unsaved changes in the current workspace will be lost."
-            )
+              )
             ) {
-            return;
+              return;
             }
 
             openProject(conversation);
 
             event.currentTarget.closest("dialog")?.close();
-        }}
-        className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90"
+          }}
+          className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
-        Continue editing →
+          Continue editing →
         </button>
 
-        {/* Project title */}
-        <h3 className="text-lg font-semibold break-words">
-          {conversation.brief?.prompt || conversation.title}
-        </h3>
+        {/* Delete project */}
+        <button
+          type="button"
+          onClick={handleDeleteProject}
+          disabled={isDeleting}
+          className="w-full rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-medium text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isDeleting ? "Deleting..." : "Delete project"}
+        </button>
 
-        {/* Original product */}
+        {/* Delete error */}
+        {deleteError && (
+          <p
+            role="alert"
+            className="text-sm text-red-600"
+          >
+            {deleteError}
+          </p>
+        )}
+
+        {/* Project title */}
         <div>
-          <p className="mb-3 text-xs font-semibold tracking-widest text-muted uppercase">
+          <h3 className="break-words text-lg font-semibold leading-7">
+            {conversation.brief?.prompt || conversation.title}
+          </h3>
+
+          <p className="mt-2 text-xs text-muted">
+            Last updated{" "}
+            {new Date(
+              conversation.updatedAt
+            ).toLocaleDateString("en-IN", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            })}
+          </p>
+        </div>
+
+        {/* Original product image */}
+        <div>
+          <p className="mb-3 text-xs font-medium uppercase tracking-widest text-muted">
             Original product
           </p>
 
-          <div className="relative h-56 overflow-hidden rounded-2xl border border-border bg-background">
+          <div className="relative h-56 w-full overflow-hidden rounded-2xl border border-border bg-background">
             <Image
               src={imageUrl}
-              alt="Saved original product"
+              alt="Original product"
               fill
               unoptimized
               className="object-contain p-4"
             />
           </div>
+
+          <p className="mt-2 break-all text-xs text-muted">
+            {conversation.productImage.name}
+          </p>
         </div>
 
-        {/* Saved creative brief */}
+        {/* Creative brief */}
         {conversation.brief && (
           <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5">
-            <h4 className="mb-4 text-sm font-semibold text-primary">
+            <h4 className="text-sm font-semibold text-primary">
               Creative brief
             </h4>
 
-            <div className="space-y-3 text-sm">
+            <div className="mt-4 space-y-3 text-sm">
+
               <div className="flex justify-between gap-4">
                 <span className="text-muted">
                   Platform
@@ -207,11 +312,12 @@ export default function HistoryPanel() {
                     : "No"}
                 </span>
               </div>
+
             </div>
           </div>
         )}
 
-        {/* Previous chat messages */}
+        {/* Conversation history */}
         <div>
           <h4 className="mb-4 text-sm font-semibold">
             Conversation
@@ -228,7 +334,7 @@ export default function HistoryPanel() {
                 }`}
               >
                 <div
-                  className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm break-words whitespace-pre-wrap ${
+                  className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-6 ${
                     message.role === "user"
                       ? "rounded-br-sm bg-primary text-white"
                       : "rounded-bl-sm bg-background text-foreground"
@@ -236,36 +342,41 @@ export default function HistoryPanel() {
                 >
                   {message.role === "assistant" && (
                     <p className="mb-1 text-xs font-medium text-muted">
-                      Assistant · Mock
+                      Assistant
                     </p>
                   )}
 
-                  {message.content}
+                  <p className="whitespace-pre-wrap break-words">
+                    {message.content}
+                  </p>
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Saved generation prompt */}
+        {/* Creative instructions */}
         {conversation.generationPrompt && (
-          <details className="rounded-xl border border-border p-4">
+          <details className="rounded-2xl border border-border bg-background p-5">
             <summary className="cursor-pointer text-sm font-medium text-primary">
               View creative instructions
             </summary>
 
-            <p className="mt-4 text-xs leading-6 break-words whitespace-pre-wrap text-muted">
-              {conversation.generationPrompt}
-            </p>
+            <div className="mt-4 max-h-64 overflow-y-auto">
+              <p className="whitespace-pre-wrap break-words text-xs leading-6 text-foreground">
+                {conversation.generationPrompt}
+              </p>
+            </div>
           </details>
         )}
+
       </div>
     );
   }
 
   // Saved projects list
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {projects.map((project) => {
         const { conversation, imageUrl } = project;
 
@@ -273,10 +384,13 @@ export default function HistoryPanel() {
           <button
             key={conversation.id}
             type="button"
-            onClick={() => setSelectedProject(project)}
-            className="flex w-full items-center gap-4 rounded-2xl border border-border bg-surface p-4 text-left transition hover:border-primary hover:bg-background"
+            onClick={() => {
+              setDeleteError("");
+              setSelectedProject(project);
+            }}
+            className="flex w-full items-center gap-4 rounded-2xl border border-border bg-surface p-4 text-left transition hover:border-primary hover:bg-primary/5"
           >
-            {/* Product thumbnail */}
+            {/* Thumbnail */}
             <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-background">
               <Image
                 src={imageUrl}
@@ -289,20 +403,27 @@ export default function HistoryPanel() {
 
             {/* Project information */}
             <div className="min-w-0 flex-1">
-              <h3 className="line-clamp-2 text-sm font-semibold break-words">
+              <h3 className="line-clamp-2 break-words text-sm font-semibold leading-5">
                 {conversation.brief?.prompt ||
                   conversation.title}
               </h3>
 
-              <p className="mt-2 text-xs font-medium text-primary">
-                {conversation.brief?.platform}
-                {" · "}
-                {conversation.brief?.style}
-              </p>
+              {conversation.brief && (
+                <p className="mt-2 text-xs font-medium text-primary">
+                  {conversation.brief.platform}
+                  {" · "}
+                  {conversation.brief.style}
+                </p>
+              )}
 
               <p className="mt-2 text-xs text-muted">
-                {conversation.messages.length} messages
+                {conversation.messages.length}{" "}
+                {conversation.messages.length === 1
+                  ? "message"
+                  : "messages"}
+
                 {" · "}
+
                 {new Date(
                   conversation.updatedAt
                 ).toLocaleDateString("en-IN", {
@@ -315,7 +436,7 @@ export default function HistoryPanel() {
 
             <span
               aria-hidden="true"
-              className="text-xl text-muted"
+              className="shrink-0 text-xl text-muted"
             >
               →
             </span>
