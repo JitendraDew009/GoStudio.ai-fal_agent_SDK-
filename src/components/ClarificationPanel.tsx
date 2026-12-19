@@ -1,5 +1,7 @@
 "use client";
+import SaveProjectButton from "./SaveProjectButton";
 
+import type { ConversationMessage,} from "@/types/conversation";
 import { useReducer, useState } from "react";
 
 import {
@@ -19,11 +21,13 @@ import { initialGenerationState } from "@/types/generation";
 type ClarificationPanelProps = {
   prompt: string;
   selectedFile: File;
+  messages: ConversationMessage[];
 };
 
 export default function ClarificationPanel({
   prompt,
   selectedFile,
+  messages,
 }: ClarificationPanelProps) {
   // Creative brief state
   const [brief, setBrief] = useState<CreativeBrief>({
@@ -237,6 +241,12 @@ export default function ClarificationPanel({
                 </p>
               </div>
             </details>
+            <SaveProjectButton
+                selectedFile={selectedFile}
+                messages={messages}
+                brief={brief}
+                generationPrompt={generation.prompt}
+            />
           </div>
         )}
 

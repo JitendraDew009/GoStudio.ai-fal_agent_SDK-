@@ -1,5 +1,5 @@
 "use client";
-
+import type {ConversationMessage,} from "@/types/conversation";
 import { useState, type FormEvent } from "react";
 import ClarificationPanel from "./ClarificationPanel";
 // Props received from StudioWorkspace
@@ -8,10 +8,7 @@ type ChatPanelProps = {
 };
 
 // Conversation message structure
-type ChatMessage = {
-  role: "user" | "assistant";
-  content: string;
-};
+type ChatMessage = ConversationMessage;
 
 // Creative suggestions
 const suggestions = [
@@ -52,8 +49,10 @@ export default function ChatPanel({
     if (!trimmedMessage || isLoading) return;
 
     const userMessage: ChatMessage = {
-      role: "user",
-      content: trimmedMessage,
+    id: crypto.randomUUID(),
+    role: "user",
+    content: trimmedMessage,
+    createdAt: new Date().toISOString(),
     };
 
     setMessages((previous) => [...previous, userMessage]);
@@ -87,10 +86,12 @@ export default function ChatPanel({
         throw new Error("Invalid response from server.");
       }
 
-      const assistantMessage: ChatMessage = {
+    const assistantMessage: ChatMessage = {
+        id: crypto.randomUUID(),
         role: "assistant",
         content: data.message,
-      };
+        createdAt: new Date().toISOString(),
+    };
 
       setMessages((previous) => [
         ...previous,
@@ -145,9 +146,9 @@ export default function ChatPanel({
         )}
 
         {/* User and assistant messages */}
-        {messages.map((item, index) => (
+        {messages.map((item) => (
           <div
-            key={index}
+            key={item.id}
             className={`flex ${
               item.role === "user"
                 ? "justify-end"
@@ -174,8 +175,10 @@ export default function ChatPanel({
 
         {/* Creative clarification questions */}
         {messages.some((item) => item.role === "assistant") && (
-            <ClarificationPanel prompt={messages[0].content} 
+            <ClarificationPanel
+            prompt={messages[0].content}
             selectedFile={selectedFile}
+            messages={messages}
             />
         )}
 
