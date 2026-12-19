@@ -2,7 +2,12 @@
 
 import { useState, type FormEvent } from "react";
 
-// Message structure
+// Props received from StudioWorkspace
+type ChatPanelProps = {
+  selectedFile: File;
+};
+
+// Conversation message structure
 type ChatMessage = {
   role: "user" | "assistant";
   content: string;
@@ -30,14 +35,15 @@ const suggestions = [
   },
 ];
 
-export default function ChatPanel() {
-  // React states
+export default function ChatPanel({
+  selectedFile,
+}: ChatPanelProps) {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Handle message submission
+  // Submit message and product image
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -45,13 +51,11 @@ export default function ChatPanel() {
 
     if (!trimmedMessage || isLoading) return;
 
-    // Create user message
     const userMessage: ChatMessage = {
       role: "user",
       content: trimmedMessage,
     };
 
-    // Display user message
     setMessages((previous) => [...previous, userMessage]);
 
     setMessage("");
@@ -59,48 +63,53 @@ export default function ChatPanel() {
     setIsLoading(true);
 
     try {
-      // Send request to backend
+      // Prepare image and message
+      const formData = new FormData();
+
+      formData.append("message", trimmedMessage);
+      formData.append("image", selectedFile);
+
+      // Send multipart request
       const response = await fetch("/api/chat", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          message: trimmedMessage,
-        }),
+        body: formData,
       });
 
-      // Check HTTP status
-      if (!response.ok) {
-        throw new Error(`Request failed (${response.status})`);
-      }
-
-      // Read backend response
       const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || "Unable to process your request."
+        );
+      }
 
       if (typeof data?.message !== "string") {
         throw new Error("Invalid response from server.");
       }
 
-      // Create assistant message
       const assistantMessage: ChatMessage = {
         role: "assistant",
         content: data.message,
       };
 
-      // Display assistant response
-      setMessages((previous) => [...previous, assistantMessage]);
-    } catch {
-      setError("Could not get a response. Please try again.");
+      setMessages((previous) => [
+        ...previous,
+        assistantMessage,
+      ]);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again."
+      );
     } finally {
       setIsLoading(false);
     }
   }
 
-  // Chat interface
   return (
     <aside className="flex min-h-[480px] min-w-0 flex-col border-t border-border bg-surface p-6 lg:border-t-0 lg:border-l lg:p-8">
-      {/* Chat heading */}
+      {/* Heading */}
       <div>
         <h2 className="text-xl font-semibold tracking-tight">
           Creative assistant
@@ -111,9 +120,9 @@ export default function ChatPanel() {
         </p>
       </div>
 
-      {/* Conversation area */}
+      {/* Conversation */}
       <div className="mt-8 flex-1 space-y-4">
-        {/* Show suggestions when conversation is empty */}
+        {/* Creative suggestions */}
         {messages.length === 0 && (
           <div className="space-y-3">
             {suggestions.map((suggestion) => (
@@ -135,7 +144,7 @@ export default function ChatPanel() {
           </div>
         )}
 
-        {/* Render user and assistant messages */}
+        {/* User and assistant messages */}
         {messages.map((item, index) => (
           <div
             key={index}
@@ -169,7 +178,7 @@ export default function ChatPanel() {
             role="status"
             className="animate-pulse text-sm text-muted"
           >
-            Getting a response...
+            Processing your request...
           </div>
         )}
 
@@ -181,7 +190,7 @@ export default function ChatPanel() {
         )}
       </div>
 
-      {/* Message input form */}
+      {/* Message input */}
       <form
         onSubmit={handleSubmit}
         className="mt-6 rounded-2xl border border-border p-4 focus-within:border-primary"
@@ -195,11 +204,15 @@ export default function ChatPanel() {
           className="w-full resize-none bg-transparent text-sm outline-none"
         />
 
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between gap-3">
+          <span className="min-w-0 truncate text-xs text-muted">
+            {selectedFile.name}
+          </span>
+
           <button
             type="submit"
             disabled={!message.trim() || isLoading}
-            className="rounded-lg bg-primary px-5 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="shrink-0 rounded-lg bg-primary px-5 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {isLoading ? "Sending..." : "Send ↑"}
           </button>
