@@ -2,6 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 
+// Message structure
+type ChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+// Creative suggestions
 const suggestions = [
   {
     title: "Studio product shot",
@@ -24,22 +31,76 @@ const suggestions = [
 ];
 
 export default function ChatPanel() {
+  // React states
   const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState<string[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  // Handle message submission
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const trimmedMessage = message.trim();
 
-    if (!trimmedMessage) return;
+    if (!trimmedMessage || isLoading) return;
 
-    setMessages((previous) => [...previous, trimmedMessage]);
+    // Create user message
+    const userMessage: ChatMessage = {
+      role: "user",
+      content: trimmedMessage,
+    };
+
+    // Display user message
+    setMessages((previous) => [...previous, userMessage]);
 
     setMessage("");
+    setError("");
+    setIsLoading(true);
+
+    try {
+      // Send request to backend
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: trimmedMessage,
+        }),
+      });
+
+      // Check HTTP status
+      if (!response.ok) {
+        throw new Error(`Request failed (${response.status})`);
+      }
+
+      // Read backend response
+      const data = await response.json();
+
+      if (typeof data?.message !== "string") {
+        throw new Error("Invalid response from server.");
+      }
+
+      // Create assistant message
+      const assistantMessage: ChatMessage = {
+        role: "assistant",
+        content: data.message,
+      };
+
+      // Display assistant response
+      setMessages((previous) => [...previous, assistantMessage]);
+    } catch {
+      setError("Could not get a response. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   }
-    return (
+
+  // Chat interface
+  return (
     <aside className="flex min-h-[480px] min-w-0 flex-col border-t border-border bg-surface p-6 lg:border-t-0 lg:border-l lg:p-8">
+      {/* Chat heading */}
       <div>
         <h2 className="text-xl font-semibold tracking-tight">
           Creative assistant
@@ -50,7 +111,9 @@ export default function ChatPanel() {
         </p>
       </div>
 
+      {/* Conversation area */}
       <div className="mt-8 flex-1 space-y-4">
+        {/* Show suggestions when conversation is empty */}
         {messages.length === 0 && (
           <div className="space-y-3">
             {suggestions.map((suggestion) => (
@@ -72,15 +135,53 @@ export default function ChatPanel() {
           </div>
         )}
 
+        {/* Render user and assistant messages */}
         {messages.map((item, index) => (
-          <div key={index} className="flex justify-end">
-            <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-3 text-sm break-words whitespace-pre-wrap text-white">
-              {item}
+          <div
+            key={index}
+            className={`flex ${
+              item.role === "user"
+                ? "justify-end"
+                : "justify-start"
+            }`}
+          >
+            <div
+              className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm break-words whitespace-pre-wrap ${
+                item.role === "user"
+                  ? "rounded-br-sm bg-primary text-white"
+                  : "rounded-bl-sm bg-background text-foreground"
+              }`}
+            >
+              {item.role === "assistant" && (
+                <p className="mb-1 text-xs font-medium text-muted">
+                  Assistant · Mock
+                </p>
+              )}
+
+              {item.content}
             </div>
           </div>
         ))}
+
+        {/* Loading indicator */}
+        {isLoading && (
+          <div
+            role="status"
+            className="animate-pulse text-sm text-muted"
+          >
+            Getting a response...
+          </div>
+        )}
+
+        {/* Error message */}
+        {error && (
+          <p role="alert" className="text-sm text-red-600">
+            {error}
+          </p>
+        )}
       </div>
 
+      {/* Message input form */}
       <form
         onSubmit={handleSubmit}
         className="mt-6 rounded-2xl border border-border p-4 focus-within:border-primary"
@@ -97,10 +198,10 @@ export default function ChatPanel() {
         <div className="flex justify-end">
           <button
             type="submit"
-            disabled={!message.trim()}
+            disabled={!message.trim() || isLoading}
             className="rounded-lg bg-primary px-5 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Send ↑
+            {isLoading ? "Sending..." : "Send ↑"}
           </button>
         </div>
       </form>
