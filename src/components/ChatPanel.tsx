@@ -174,7 +174,9 @@ export default function ChatPanel({
 
         {/* Creative clarification questions */}
         {messages.some((item) => item.role === "assistant") && (
-            <ClarificationPanel prompt={messages[0].content} />
+            <ClarificationPanel prompt={messages[0].content} 
+            selectedFile={selectedFile}
+            />
         )}
 
       {/* Loading indicator */}
