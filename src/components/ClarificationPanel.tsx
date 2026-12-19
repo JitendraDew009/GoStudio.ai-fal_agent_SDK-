@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useReducer, useState } from "react";
 
 import {
   initialCreativeBrief,
@@ -12,6 +12,10 @@ import {
   isBriefComplete,
 } from "@/lib/clarification";
 
+import { generationReducer } from "@/lib/generationReducer";
+
+import { initialGenerationState } from "@/types/generation";
+
 type ClarificationPanelProps = {
   prompt: string;
   selectedFile: File;
@@ -21,19 +25,21 @@ export default function ClarificationPanel({
   prompt,
   selectedFile,
 }: ClarificationPanelProps) {
-  // Creative preferences
+  // Creative brief state
   const [brief, setBrief] = useState<CreativeBrief>({
     ...initialCreativeBrief,
     prompt,
   });
 
-  // Request states
-  const [isConfirming, setIsConfirming] = useState(false);
-  const [confirmation, setConfirmation] = useState("");
-  const [error, setError] = useState("");
+  // Generation state management
+  const [generation, dispatch] = useReducer(
+    generationReducer,
+    initialGenerationState
+  );
 
-  // Find next unanswered question
   const question = getNextQuestion(brief);
+
+  const isPreparing = generation.status === "preparing";
 
   // Handle preference selection
   function handleSelection(option: string) {
@@ -64,31 +70,29 @@ export default function ClarificationPanel({
     }
   }
 
-  // Reset creative preferences
+  // Reset preferences
   function handleEdit() {
     setBrief({
       ...initialCreativeBrief,
       prompt,
     });
 
-    setConfirmation("");
-    setError("");
+    dispatch({ type: "RESET" });
   }
 
-  // Send completed brief to backend
+  // Prepare generation request
   async function handleConfirm() {
     if (
       !brief.platform ||
       !brief.style ||
       !isBriefComplete(brief) ||
-      isConfirming ||
-      confirmation
+      (generation.status !== "idle" &&
+        generation.status !== "failed")
     ) {
       return;
     }
 
-    setIsConfirming(true);
-    setError("");
+    dispatch({ type: "PREPARE" });
 
     try {
       const formData = new FormData();
@@ -113,34 +117,42 @@ export default function ClarificationPanel({
 
       if (!response.ok) {
         throw new Error(
-          data.error || "Unable to confirm brief."
+          data.error || "Unable to prepare creative brief."
         );
       }
 
-      if (typeof data?.message !== "string" || !data.brief) {
-        throw new Error("Invalid response from server.");
+      if (
+        data.status !== "ready" ||
+        typeof data.generationPrompt !== "string" ||
+        !data.generationPrompt.trim()
+      ) {
+        throw new Error("Invalid generation instructions.");
       }
 
-      setConfirmation(data.message);
+      // Successfully prepared
+      dispatch({
+        type: "READY",
+        prompt: data.generationPrompt,
+      });
     } catch (error) {
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong."
-      );
-    } finally {
-      setIsConfirming(false);
+      dispatch({
+        type: "FAIL",
+        error:
+          error instanceof Error
+            ? error.message
+            : "Something went wrong.",
+      });
     }
   }
 
-  // Completed creative brief
+  // Completed preferences
   if (isBriefComplete(brief)) {
     return (
       <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5">
         <p className="text-sm font-semibold text-primary">
-          {confirmation
-            ? "✓ Brief confirmed"
-            : "✓ Creative brief ready"}
+          {generation.status === "ready"
+            ? "✓ Creative brief confirmed"
+            : "Creative brief"}
         </p>
 
         {/* Selected preferences */}
@@ -176,51 +188,75 @@ export default function ClarificationPanel({
           </div>
         </div>
 
-        {/* Confirmation button */}
-        {!confirmation && (
+        {/* Confirmation and retry button */}
+        {(generation.status === "idle" ||
+          generation.status === "failed" ||
+          generation.status === "preparing") && (
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={isConfirming}
+            disabled={isPreparing}
             className="mt-6 w-full rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isConfirming
-              ? "Confirming..."
-              : "Confirm brief"}
+            {isPreparing
+              ? "Preparing instructions..."
+              : generation.status === "failed"
+                ? "Try again"
+                : "Confirm brief"}
           </button>
         )}
 
-        {/* Backend confirmation */}
-        {confirmation && (
-          <div
-            role="status"
-            className="mt-5 rounded-xl border border-primary/20 bg-surface p-4"
-          >
-            <p className="text-sm text-primary">
-              {confirmation}
-            </p>
+        {/* Ready state */}
+        {generation.status === "ready" && (
+          <div className="mt-5 rounded-xl border border-primary/20 bg-surface p-4">
+            <div
+              role="status"
+              className="flex items-center gap-2"
+            >
+              <span className="h-2 w-2 rounded-full bg-primary" />
+
+              <p className="text-sm font-medium text-primary">
+                Ready for generation
+              </p>
+            </div>
 
             <p className="mt-2 text-xs text-muted">
-              Mock response · No image generated yet.
+              Your creative instructions are prepared.
+              No image has been generated yet.
             </p>
+
+            {/* Expandable prompt preview */}
+            <details className="mt-4">
+              <summary className="cursor-pointer text-sm font-medium text-primary">
+                View creative instructions
+              </summary>
+
+              <div className="mt-3 max-h-56 overflow-y-auto rounded-lg bg-background p-4">
+                <p className="text-xs leading-6 break-words whitespace-pre-wrap text-foreground">
+                  {generation.prompt}
+                </p>
+              </div>
+            </details>
           </div>
         )}
 
-        {/* Error handling */}
-        {error && (
-          <p
+        {/* Failed state */}
+        {generation.status === "failed" && (
+          <div
             role="alert"
-            className="mt-4 text-sm text-red-600"
+            className="mt-4 rounded-lg bg-red-50 p-3"
           >
-            {error}
-          </p>
+            <p className="text-sm text-red-600">
+              {generation.error}
+            </p>
+          </div>
         )}
 
         {/* Edit preferences */}
         <button
           type="button"
           onClick={handleEdit}
-          disabled={isConfirming}
+          disabled={isPreparing}
           className="mt-5 text-sm font-medium text-primary hover:underline disabled:opacity-50"
         >
           Edit preferences
@@ -231,7 +267,7 @@ export default function ClarificationPanel({
 
   if (!question) return null;
 
-  // Interactive clarification question
+  // Interactive clarification questions
   return (
     <div className="rounded-2xl border border-border bg-background p-5">
       <p className="mb-2 text-xs font-medium text-primary">
