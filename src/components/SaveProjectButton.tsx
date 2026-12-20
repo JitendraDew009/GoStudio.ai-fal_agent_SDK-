@@ -4,6 +4,8 @@ import { useState } from "react";
 
 import { saveConversation } from "@/lib/conversationService";
 
+import { useProject } from "@/context/ProjectContext";
+
 import type {
   Conversation,
   ConversationMessage,
@@ -16,6 +18,15 @@ type SaveProjectButtonProps = {
   messages: ConversationMessage[];
   brief: CreativeBrief;
   generationPrompt: string;
+  falConversationId?: string | null;
+};
+
+type SavedSnapshot = {
+  messages: ConversationMessage[];
+  brief: CreativeBrief;
+  generationPrompt: string;
+  falConversationId: string | null;
+  selectedFile: File;
 };
 
 export default function SaveProjectButton({
@@ -23,15 +34,32 @@ export default function SaveProjectButton({
   messages,
   brief,
   generationPrompt,
+  falConversationId,
 }: SaveProjectButtonProps) {
+  const { activeProject } = useProject();
+
   const [isSaving, setIsSaving] = useState(false);
 
-  const [savedMessages, setSavedMessages] =
-    useState<ConversationMessage[] | null>(null);
+  const [savedSnapshot, setSavedSnapshot] =
+    useState<SavedSnapshot | null>(null);
 
   const [error, setError] = useState("");
 
-  const isSaved = savedMessages === messages;
+  // Use the current or restored fal conversation ID
+  const currentFalConversationId =
+    falConversationId ??
+    activeProject?.falConversationId ??
+    null;
+
+  // Detect changes since the last save
+  const isSaved =
+    savedSnapshot !== null &&
+    savedSnapshot.messages === messages &&
+    savedSnapshot.brief === brief &&
+    savedSnapshot.generationPrompt === generationPrompt &&
+    savedSnapshot.falConversationId ===
+      currentFalConversationId &&
+    savedSnapshot.selectedFile === selectedFile;
 
   async function handleSave() {
     if (isSaving || isSaved || messages.length === 0) {
@@ -43,30 +71,52 @@ export default function SaveProjectButton({
 
     try {
       const conversation: Conversation = {
-        id: messages[0].id,
+        // Preserve existing project identity
+        id: activeProject?.id ?? messages[0].id,
 
         title: brief.prompt.trim().slice(0, 60),
 
+        // Save remote conversation reference
+        falConversationId: currentFalConversationId,
+
+        // Store original product
         productImage: selectedFile,
 
+        // Store conversation history
         messages,
 
+        // Store creative preferences
         brief,
 
+        // Store generation instructions
         generationPrompt,
 
-        generatedMedia: [],
+        // Preserve previously generated media
+        generatedMedia:
+          activeProject?.generatedMedia ?? [],
 
-        createdAt: messages[0].createdAt,
+        // Preserve original creation timestamp
+        createdAt:
+          activeProject?.createdAt ??
+          messages[0].createdAt,
 
         updatedAt: new Date().toISOString(),
       };
 
       await saveConversation(conversation);
 
-      setSavedMessages(messages);
+      // Remember the successfully saved state
+      setSavedSnapshot({
+        messages,
+        brief,
+        generationPrompt,
+        falConversationId: currentFalConversationId,
+        selectedFile,
+      });
     } catch {
-      setError("Unable to save project. Please try again.");
+      setError(
+        "Unable to save project. Please try again."
+      );
     } finally {
       setIsSaving(false);
     }
@@ -77,7 +127,11 @@ export default function SaveProjectButton({
       <button
         type="button"
         onClick={handleSave}
-        disabled={isSaving || isSaved || messages.length === 0}
+        disabled={
+          isSaving ||
+          isSaved ||
+          messages.length === 0
+        }
         className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70"
       >
         {isSaving

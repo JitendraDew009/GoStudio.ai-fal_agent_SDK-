@@ -6,22 +6,35 @@ export type ConversationMessage = {
   role: "user" | "assistant";
   content: string;
   createdAt: string;
+
+  // Optional fal response reference
+  falResponseId?: string;
 };
 
 export type Conversation = {
+  // Local project identity
   id: string;
   title: string;
 
+  // Remote fal conversation identity
+  falConversationId?: string | null;
+
+  // Original product image
   productImage: File;
 
+  // Conversation history
   messages: ConversationMessage[];
 
+  // Creative preferences
   brief: CreativeBrief | null;
 
+  // Prepared generation instructions
   generationPrompt: string | null;
 
+  // Generated images and videos
   generatedMedia: GeneratedMedia[];
 
+  // Project timestamps
   createdAt: string;
   updatedAt: string;
 };
