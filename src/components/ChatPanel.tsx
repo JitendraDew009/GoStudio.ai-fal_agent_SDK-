@@ -1,33 +1,38 @@
 "use client";
+
+import { useEffect, useRef, useState } from "react";
+
 import { useProject } from "@/context/ProjectContext";
-import type {ConversationMessage,} from "@/types/conversation";
-import { useState, type FormEvent } from "react";
+
+import type {
+  ConversationMessage,
+} from "@/types/conversation";
+
 import ClarificationPanel from "./ClarificationPanel";
-// Props received from StudioWorkspace
+
 type ChatPanelProps = {
   selectedFile: File;
 };
 
-// Conversation message structure
-type ChatMessage = ConversationMessage;
-
-// Creative suggestions
 const suggestions = [
   {
     title: "Studio product shot",
-    description: "Clean background and professional lighting.",
+    description:
+      "Clean background and professional lighting.",
     prompt:
       "Create a premium studio product photo with a clean background and soft lighting.",
   },
   {
     title: "Lifestyle advertisement",
-    description: "Show your product in a real-life setting.",
+    description:
+      "Show your product in a real-life setting.",
     prompt:
       "Create a lifestyle advertisement showing my product in a natural setting.",
   },
   {
     title: "Social media campaign",
-    description: "Create an eye-catching promotional visual.",
+    description:
+      "Create an eye-catching promotional visual.",
     prompt:
       "Create a promotional image for an Instagram campaign featuring my product.",
   },
@@ -36,113 +41,199 @@ const suggestions = [
 export default function ChatPanel({
   selectedFile,
 }: ChatPanelProps) {
-  const [message, setMessage] = useState("");
   const { activeProject } = useProject();
 
-  const [messages, setMessages] = useState<ChatMessage[]>(
-    activeProject?.messages ?? []
-  );
+  // Chat states
+  const [message, setMessage] = useState("");
+
+  const [messages, setMessages] = useState<
+    ConversationMessage[]
+  >(activeProject?.messages ?? []);
+
   const [isLoading, setIsLoading] = useState(false);
+
   const [error, setError] = useState("");
 
-  // Submit message and product image
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  // Restore remote conversation identity
+  const [falConversationId, setFalConversationId] =
+    useState<string | null>(
+      activeProject?.falConversationId ?? null
+    );
+
+  const messagesRef = useRef<HTMLDivElement>(null);
+
+  const requestRef = useRef<AbortController | null>(null);
+
+  // Scroll to latest message
+  useEffect(() => {
+    const container = messagesRef.current;
+
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [messages, isLoading]);
+
+  // Cancel pending request on unmount
+  useEffect(() => {
+    return () => {
+      requestRef.current?.abort();
+    };
+  }, []);
+
+  // Submit chat message
+  async function handleSubmit(
+    event: React.SubmitEvent<HTMLFormElement>
+  ) {
     event.preventDefault();
 
     const trimmedMessage = message.trim();
 
     if (!trimmedMessage || isLoading) return;
 
-    const userMessage: ChatMessage = {
-    id: crypto.randomUUID(),
-    role: "user",
-    content: trimmedMessage,
-    createdAt: new Date().toISOString(),
+    const userMessage: ConversationMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      content: trimmedMessage,
+      createdAt: new Date().toISOString(),
     };
 
-    setMessages((previous) => [...previous, userMessage]);
+    setMessages((previous) => [
+      ...previous,
+      userMessage,
+    ]);
 
     setMessage("");
     setError("");
     setIsLoading(true);
 
+    const controller = new AbortController();
+
+    requestRef.current = controller;
+
     try {
-      // Prepare image and message
       const formData = new FormData();
 
+      formData.append("action", "chat");
       formData.append("message", trimmedMessage);
       formData.append("image", selectedFile);
 
-      // Send multipart request
+      // Reuse existing fal conversation
+      if (falConversationId) {
+        formData.append(
+          "conversationId",
+          falConversationId
+        );
+      }
+
       const response = await fetch("/api/chat", {
         method: "POST",
         body: formData,
+        signal: controller.signal,
       });
 
       const data = await response.json();
 
+      if (controller.signal.aborted) return;
+
+      // Retain the conversation if the server created it
+      if (
+        typeof data.conversationId === "string" &&
+        data.conversationId.trim()
+      ) {
+        setFalConversationId(data.conversationId);
+      }
+
       if (!response.ok) {
         throw new Error(
-          data.error || "Unable to process your request."
+          data.error || "Unable to send message."
         );
       }
 
-      if (typeof data?.message !== "string") {
-        throw new Error("Invalid response from server.");
+      if (
+        typeof data.message !== "string" ||
+        !data.message.trim()
+      ) {
+        throw new Error(
+          "Invalid response from server."
+        );
       }
 
-    const assistantMessage: ChatMessage = {
+      const assistantMessage: ConversationMessage = {
         id: crypto.randomUUID(),
         role: "assistant",
         content: data.message,
         createdAt: new Date().toISOString(),
-    };
+
+        ...(typeof data.responseId === "string"
+          ? { falResponseId: data.responseId }
+          : {}),
+      };
 
       setMessages((previous) => [
         ...previous,
         assistantMessage,
       ]);
-    } catch (error) {
+    } catch (err) {
+      if (controller.signal.aborted) return;
+
+      // Remove failed submission and restore input
+      setMessages((previous) =>
+        previous.filter(
+          (item) => item.id !== userMessage.id
+        )
+      );
+
+      setMessage(trimmedMessage);
+
       setError(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong. Please try again."
+        err instanceof Error
+          ? err.message
+          : "Unable to send message. Please try again."
       );
     } finally {
-      setIsLoading(false);
+      if (!controller.signal.aborted) {
+        setIsLoading(false);
+        requestRef.current = null;
+      }
     }
   }
 
   return (
-    <aside className="flex min-h-[480px] min-w-0 flex-col border-t border-border bg-surface p-6 lg:border-t-0 lg:border-l lg:p-8">
-      {/* Heading */}
+    <aside className="flex min-h-0 min-w-0 flex-col border-t border-border bg-surface p-6 lg:border-t-0 lg:border-l lg:p-8">
+
+      {/* Chat header */}
       <div>
         <h2 className="text-xl font-semibold tracking-tight">
           Creative assistant
         </h2>
 
-        <p className="mt-2 text-sm text-muted">
+        <p className="mt-2 text-sm leading-6 text-muted">
           What would you like to create with your product?
         </p>
       </div>
 
-      {/* Conversation */}
-      <div className="mt-8 flex-1 space-y-4">
-        {/* Creative suggestions */}
+      {/* Suggestions and conversation */}
+      <div
+        ref={messagesRef}
+        className="mt-8 min-h-0 flex-1 space-y-4 overflow-y-auto"
+      >
+        {/* Suggested prompts */}
         {messages.length === 0 && (
           <div className="space-y-3">
             {suggestions.map((suggestion) => (
               <button
                 key={suggestion.title}
                 type="button"
-                onClick={() => setMessage(suggestion.prompt)}
-                className="w-full rounded-xl border border-border p-4 text-left transition hover:border-primary hover:bg-background"
+                onClick={() =>
+                  setMessage(suggestion.prompt)
+                }
+                className="w-full rounded-xl border border-border p-4 text-left transition hover:border-primary hover:bg-primary/5"
               >
                 <p className="text-sm font-medium">
                   {suggestion.title}
                 </p>
 
-                <p className="mt-1 text-xs text-muted">
+                <p className="mt-1 text-xs leading-5 text-muted">
                   {suggestion.description}
                 </p>
               </button>
@@ -150,7 +241,7 @@ export default function ChatPanel({
           </div>
         )}
 
-        {/* User and assistant messages */}
+        {/* Conversation messages */}
         {messages.map((item) => (
           <div
             key={item.id}
@@ -161,7 +252,7 @@ export default function ChatPanel({
             }`}
           >
             <div
-              className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm break-words whitespace-pre-wrap ${
+              className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-5 ${
                 item.role === "user"
                   ? "rounded-br-sm bg-primary text-white"
                   : "rounded-bl-sm bg-background text-foreground"
@@ -169,58 +260,74 @@ export default function ChatPanel({
             >
               {item.role === "assistant" && (
                 <p className="mb-1 text-xs font-medium text-muted">
-                  Assistant · Mock
+                  {item.falResponseId
+                    ? "Assistant · fal"
+                    : "Assistant · Mock"}
                 </p>
               )}
 
-              {item.content}
+              <p className="whitespace-pre-wrap break-words">
+                {item.content}
+              </p>
             </div>
           </div>
         ))}
 
-        {/* Creative clarification questions */}
-        {messages.some((item) => item.role === "assistant") && (
-            <ClarificationPanel
-            prompt={messages[0].content}
-            selectedFile={selectedFile}
-            messages={messages}
-            />
-        )}
-
-      {/* Loading indicator */}
+        {/* Loading indicator */}
         {isLoading && (
           <div
             role="status"
-            className="animate-pulse text-sm text-muted"
+            className="w-fit rounded-2xl bg-background px-4 py-3 text-sm text-muted"
           >
-            Processing your request...
+            Thinking...
           </div>
         )}
 
-        {/* Error message */}
-        {error && (
-          <p role="alert" className="text-sm text-red-600">
-            {error}
-          </p>
+        {/* Creative clarification */}
+        {messages.some(
+          (item) => item.role === "assistant"
+        ) && (
+          <ClarificationPanel
+            prompt={messages[0].content}
+            selectedFile={selectedFile}
+            messages={messages}
+            falConversationId={falConversationId}
+          />
         )}
       </div>
 
-      {/* Message input */}
+      {/* Error message */}
+      {error && (
+        <div
+          role="alert"
+          className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-600"
+        >
+          {error}
+        </div>
+      )}
+
+      {/* Message composer */}
       <form
         onSubmit={handleSubmit}
-        className="mt-6 rounded-2xl border border-border p-4 focus-within:border-primary"
+        className="mt-6 rounded-2xl border border-border bg-surface p-4 transition focus-within:border-primary"
       >
         <textarea
           value={message}
-          onChange={(event) => setMessage(event.target.value)}
+          onChange={(event) =>
+            setMessage(event.target.value)
+          }
           placeholder="Describe your idea..."
-          aria-label="Describe your creative idea"
+          aria-label="Describe your advertisement"
+          disabled={isLoading}
           rows={3}
-          className="w-full resize-none bg-transparent text-sm outline-none"
+          className="w-full resize-none bg-transparent text-sm leading-6 outline-none placeholder:text-muted disabled:opacity-60"
         />
 
-        <div className="flex items-center justify-between gap-3">
-          <span className="min-w-0 truncate text-xs text-muted">
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <span
+            title={selectedFile.name}
+            className="min-w-0 truncate text-xs text-muted"
+          >
             {selectedFile.name}
           </span>
 

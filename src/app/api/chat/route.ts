@@ -125,9 +125,32 @@ export async function POST(request: Request) {
     try {
       const agent = getFalAgent();
 
-      const conversation = await createFalConversation(
-        trimmedMessage
-      );
+      // Read existing conversation ID
+const existingConversationId =
+  formData.get("conversationId");
+
+if (
+  existingConversationId !== null &&
+  (
+    typeof existingConversationId !== "string" ||
+    !existingConversationId.trim() ||
+    existingConversationId.length > 128
+  )
+) {
+  return Response.json(
+    {
+      error: "Invalid conversation ID",
+    },
+    { status: 400 }
+  );
+}
+
+      // Reuse an existing conversation or create a new one
+      const conversation = existingConversationId
+        ? await agent.conversations.retrieve(
+            existingConversationId.trim()
+          )
+        : await createFalConversation(trimmedMessage);
 
       const response = await agent.run(
         {

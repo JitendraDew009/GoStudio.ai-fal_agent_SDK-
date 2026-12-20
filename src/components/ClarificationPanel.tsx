@@ -20,15 +20,18 @@ import { generationReducer } from "@/lib/generationReducer";
 import { initialGenerationState } from "@/types/generation";
 
 type ClarificationPanelProps = {
+  
   prompt: string;
   selectedFile: File;
   messages: ConversationMessage[];
+  falConversationId?: string | null;
 };
 
 export default function ClarificationPanel({
   prompt,
   selectedFile,
   messages,
+  falConversationId,
 }: ClarificationPanelProps) {
   // Creative brief state
 const { activeProject } = useProject();
@@ -258,6 +261,7 @@ const [generation, dispatch] = useReducer(
                 messages={messages}
                 brief={brief}
                 generationPrompt={generation.prompt}
+                falConversationId={falConversationId}
             />
           </div>
         )}
