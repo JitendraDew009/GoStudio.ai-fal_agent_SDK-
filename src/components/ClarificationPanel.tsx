@@ -258,11 +258,12 @@ const [generation, dispatch] = useReducer(
               </div>
             </details>
             <GenerationApproval
-              key={generation.prompt}
-              generationPrompt={generation.prompt}
-            />
+                key={generation.prompt}
+                generationPrompt={generation.prompt}
+                selectedFile={selectedFile}
+              />
 
-            
+
             <SaveProjectButton
                 selectedFile={selectedFile}
                 messages={messages}
