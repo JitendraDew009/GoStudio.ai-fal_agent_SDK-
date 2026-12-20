@@ -157,7 +157,7 @@ export async function POST(request: Request) {
 
       // Upload product image
       const uploadedImage =
-        await uploadProductImage(image);
+        await uploadProductImage(image, conversation.id);
 
       // Prepare creative instructions
       const instructions = [
