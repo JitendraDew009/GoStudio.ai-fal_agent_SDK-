@@ -3,11 +3,16 @@
 import Image from "next/image";
 
 import {
+  useEffect,
   useState,
   type ChangeEvent,
 } from "react";
 
 import { usePreview } from "@/context/PreviewContext";
+
+import type { GeneratedMedia } from "@/types/generation";
+
+import GenerationGallery from "./GenerationGallery";
 
 type StudioCanvasProps = {
   previewUrl: string;
@@ -22,6 +27,11 @@ type CanvasView =
   | "original"
   | "generated"
   | "compare";
+
+type SelectedVersion = {
+  id: string;
+  url: string;
+};
 
 const views: {
   id: CanvasView;
@@ -41,6 +51,7 @@ const views: {
   },
 ];
 
+// Reusable image preview
 function ImagePreview({
   src,
   label,
@@ -65,25 +76,128 @@ function ImagePreview({
   );
 }
 
-export default function StudioCanvas({
+// Reset version selection when a new image is generated
+export default function StudioCanvas(
+  props: StudioCanvasProps
+) {
+  const { generatedMedia } = usePreview();
+
+  const latestImage = [...generatedMedia]
+    .reverse()
+    .find(
+      (item) =>
+        item.type === "image" &&
+        item.blob instanceof Blob &&
+        item.blob.size > 0
+    );
+
+  return (
+    <CanvasContent
+      key={latestImage?.id ?? "original"}
+      {...props}
+    />
+  );
+}
+
+function CanvasContent({
   previewUrl,
   fileName,
   onFileChange,
   onRemove,
 }: StudioCanvasProps) {
-  const { generatedUrl, status } = usePreview();
+  const {
+    generatedUrl,
+    generatedMedia,
+    status,
+  } = usePreview();
 
   const [view, setView] =
     useState<CanvasView>("generated");
 
+  const [selectedVersion, setSelectedVersion] =
+    useState<SelectedVersion | null>(null);
+
+  // Get locally available images
+  const images = generatedMedia.filter(
+    (item) =>
+      item.type === "image" &&
+      item.blob instanceof Blob &&
+      item.blob.size > 0
+  );
+
+  const latestImage = images[images.length - 1];
+
+  // Release selected version URL
+  useEffect(() => {
+    const url = selectedVersion?.url;
+
+    if (!url) return;
+
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [selectedVersion]);
+
+  // Select a previous generated image
+  function handleVersionSelect(
+    media: GeneratedMedia
+  ) {
+    if (!media.blob || status === "generating") {
+      return;
+    }
+
+    if (
+      media.id === latestImage?.id &&
+      generatedUrl
+    ) {
+      setSelectedVersion(null);
+    } else {
+      const url = URL.createObjectURL(media.blob);
+
+      setSelectedVersion({
+        id: media.id,
+        url,
+      });
+    }
+
+    // Keep comparison open when switching versions
+    if (view !== "compare") {
+      setView("generated");
+    }
+  }
+
+  const currentImageUrl =
+    selectedVersion?.url ?? generatedUrl;
+
+  const selectedId =
+    selectedVersion?.id ??
+    (generatedUrl ? latestImage?.id : null) ??
+    null;
+
+  const versionNumber =
+    images.findIndex(
+      (item) => item.id === selectedId
+    ) + 1;
+
   const hasGeneratedImage =
-    status === "completed" && Boolean(generatedUrl);
+    Boolean(currentImageUrl) &&
+    status !== "generating";
 
   const activeView: CanvasView =
     hasGeneratedImage ? view : "original";
 
+  const selectedMedia = images.find(
+    (item) => item.id === selectedId
+  );
+
+  const isMock = selectedMedia?.provider === "mock";
+
+  const imageLabel = isMock
+    ? `Mock preview · V${versionNumber}`
+    : `Generated · V${versionNumber}`;
+
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-5 p-5 sm:p-6 lg:p-8">
+    <section className="flex min-w-0 flex-1 flex-col gap-5 p-5 sm:p-6 lg:p-8">
 
       {/* Canvas header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -95,27 +209,29 @@ export default function StudioCanvas({
           <p className="mt-1 text-xs text-muted">
             {status === "generating"
               ? "Preparing preview..."
-              : status === "completed"
-                ? "Mock preview available"
+              : hasGeneratedImage
+                ? `Version ${versionNumber} of ${images.length}`
                 : status === "failed"
                   ? "Preview failed"
                   : "Original product photo"}
           </p>
         </div>
 
-        {/* Download action */}
-        {hasGeneratedImage && generatedUrl && (
+        {/* Download selected image */}
+        {hasGeneratedImage && currentImageUrl && (
           <a
-            href={generatedUrl}
-            download="product-studio-mock-preview.png"
+            href={currentImageUrl}
+            download={`product-studio-${
+              isMock ? "mock-" : ""
+            }v${versionNumber}.png`}
             className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
           >
-            ↓ Download
+            ↓ Download V{versionNumber}
           </a>
         )}
       </div>
 
-      {/* Canvas view controls */}
+      {/* View controls */}
       <div className="flex w-fit max-w-full items-center gap-1 rounded-xl border border-border bg-surface p-1">
         {views.map((item) => {
           const disabled =
@@ -141,12 +257,15 @@ export default function StudioCanvas({
         })}
       </div>
 
-      {/* Main creative canvas */}
+      {/* Main canvas */}
       <div className="flex min-h-80 flex-1 flex-col">
 
-        {/* Generation loading */}
+        {/* Loading */}
         {status === "generating" ? (
-          <div className="flex min-h-80 flex-1 flex-col items-center justify-center rounded-2xl border border-border bg-surface p-8 text-center">
+          <div
+            role="status"
+            className="flex min-h-80 flex-1 flex-col items-center justify-center rounded-2xl border border-border bg-surface p-8 text-center"
+          >
             <div className="h-12 w-12 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
 
             <h3 className="mt-6 text-lg font-semibold">
@@ -159,9 +278,9 @@ export default function StudioCanvas({
           </div>
 
         ) : activeView === "compare" &&
-          generatedUrl ? (
+          currentImageUrl ? (
 
-          /* Side-by-side comparison */
+          /* Comparison view */
           <div className="grid min-h-80 flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
             <ImagePreview
               src={previewUrl}
@@ -169,23 +288,23 @@ export default function StudioCanvas({
             />
 
             <ImagePreview
-              src={generatedUrl}
-              label="Mock preview"
+              src={currentImageUrl}
+              label={imageLabel}
             />
           </div>
 
         ) : activeView === "generated" &&
-          generatedUrl ? (
+          currentImageUrl ? (
 
-          /* Generated preview */
+          /* Generated image view */
           <ImagePreview
-            src={generatedUrl}
-            label="Mock preview"
+            src={currentImageUrl}
+            label={imageLabel}
           />
 
         ) : (
 
-          /* Original image */
+          /* Original image view */
           <ImagePreview
             src={previewUrl}
             label="Original product"
@@ -194,12 +313,22 @@ export default function StudioCanvas({
       </div>
 
       {/* Mock preview notice */}
-      {hasGeneratedImage && (
+      {hasGeneratedImage && isMock && (
         <p className="text-center text-xs text-muted">
           Mock preview created locally using your
           original photo. AI generation is disabled.
         </p>
       )}
+
+      {/* Generation history gallery */}
+      {images.length > 0 &&
+        status !== "generating" && (
+          <GenerationGallery
+            media={images}
+            selectedId={selectedId}
+            onSelect={handleVersionSelect}
+          />
+        )}
 
       {/* Product controls */}
       <div className="flex flex-wrap items-center justify-between gap-4">
