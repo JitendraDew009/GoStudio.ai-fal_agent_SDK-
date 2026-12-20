@@ -8,15 +8,17 @@ import {
 
 import { usePreview } from "@/context/PreviewContext";
 
+import type { GeneratedMedia } from "@/types/generation";
+
 type GenerationApprovalProps = {
   generationPrompt: string;
   selectedFile: File;
 };
 
-// Prepare a local mock advertisement
+// Create a local mock advertisement
 async function createMockPreview(
   file: File
-): Promise<string> {
+): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
 
   try {
@@ -43,6 +45,7 @@ async function createMockPreview(
     gradient.addColorStop(1, "#dcebe3");
 
     context.fillStyle = gradient;
+
     context.fillRect(0, 0, 1080, 1080);
 
     // Preserve image aspect ratio
@@ -60,7 +63,7 @@ async function createMockPreview(
     const x = (1080 - width) / 2;
     const y = (1080 - height) / 2;
 
-    // Image shadow
+    // Product shadow
     context.save();
 
     context.shadowColor = "rgba(0, 0, 0, 0.18)";
@@ -88,6 +91,7 @@ async function createMockPreview(
       1020
     );
 
+    // Convert canvas into persistent Blob
     const blob = await new Promise<Blob>(
       (resolve, reject) => {
         canvas.toBlob((result) => {
@@ -102,7 +106,7 @@ async function createMockPreview(
       }
     );
 
-    return URL.createObjectURL(blob);
+    return blob;
   } finally {
     bitmap.close();
   }
@@ -114,6 +118,7 @@ export default function GenerationApproval({
 }: GenerationApprovalProps) {
   const {
     status,
+    generatedMedia,
     startGeneration,
     completeGeneration,
     failGeneration,
@@ -129,16 +134,16 @@ export default function GenerationApproval({
     ReturnType<typeof setTimeout> | null
   >(null);
 
-  const previewRef = useRef<string | null>(null);
-
   const requestRef = useRef(0);
+
+  const pendingRef = useRef(false);
 
   const isApproved =
     approvedPrompt === generationPrompt;
 
   const isGenerating = status === "generating";
 
-  // Clean up when preferences or product change
+  // Cancel pending work when component unmounts
   useEffect(() => {
     return () => {
       requestRef.current += 1;
@@ -147,14 +152,13 @@ export default function GenerationApproval({
         clearTimeout(timerRef.current);
       }
 
-      if (previewRef.current) {
-        URL.revokeObjectURL(previewRef.current);
+      if (pendingRef.current) {
+        resetGeneration();
       }
-
-      resetGeneration();
     };
   }, [resetGeneration]);
 
+  // Approve generation
   function handleApprove() {
     if (!generationPrompt.trim()) return;
 
@@ -162,17 +166,15 @@ export default function GenerationApproval({
     setError("");
   }
 
+  // Cancel current generation
   function handleCancelApproval() {
     requestRef.current += 1;
+
+    pendingRef.current = false;
 
     if (timerRef.current !== null) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
-    }
-
-    if (previewRef.current) {
-      URL.revokeObjectURL(previewRef.current);
-      previewRef.current = null;
     }
 
     setApprovedPrompt(null);
@@ -181,34 +183,57 @@ export default function GenerationApproval({
     resetGeneration();
   }
 
+  // Generate a local mock image
   function handleGenerate() {
-    if (!isApproved || isGenerating) return;
+    if (
+      !isApproved ||
+      isGenerating ||
+      pendingRef.current
+    ) {
+      return;
+    }
 
     const requestId = ++requestRef.current;
 
-    if (previewRef.current) {
-      URL.revokeObjectURL(previewRef.current);
-      previewRef.current = null;
-    }
+    pendingRef.current = true;
 
     setError("");
     startGeneration();
 
     timerRef.current = setTimeout(async () => {
       try {
-        const url = await createMockPreview(
+        const blob = await createMockPreview(
           selectedFile
         );
 
-        // Ignore cancelled or outdated requests
+        // Ignore cancelled requests
         if (requestId !== requestRef.current) {
-          URL.revokeObjectURL(url);
           return;
         }
 
-        previewRef.current = url;
+        // Prepare generated media metadata
+        const media: GeneratedMedia = {
+          id: crypto.randomUUID(),
 
-        completeGeneration(url);
+          type: "image",
+
+          provider: "mock",
+
+          blob,
+
+          prompt: generationPrompt,
+
+          fileName: "product-studio-mock-preview.png",
+
+          mimeType: blob.type,
+
+          createdAt: new Date().toISOString(),
+        };
+
+        // Temporary browser preview URL
+        const imageUrl = URL.createObjectURL(blob);
+
+        completeGeneration(media, imageUrl);
       } catch {
         if (requestId !== requestRef.current) {
           return;
@@ -219,12 +244,34 @@ export default function GenerationApproval({
         setError(
           "Unable to create preview. Please try again."
         );
+      } finally {
+        if (requestId === requestRef.current) {
+          pendingRef.current = false;
+          timerRef.current = null;
+        }
       }
     }, 2500);
   }
 
   return (
     <div className="mt-5 border-t border-border pt-5">
+
+      {/* Existing media information */}
+      {generatedMedia.length > 0 && (
+        <div className="mb-4 rounded-xl border border-border bg-background p-4">
+          <p className="text-sm font-medium text-primary">
+            Generation history
+          </p>
+
+          <p className="mt-1 text-xs text-muted">
+            {generatedMedia.length}{" "}
+            {generatedMedia.length === 1
+              ? "preview"
+              : "previews"}{" "}
+            in this project.
+          </p>
+        </div>
+      )}
 
       {/* Approval required */}
       {!isApproved && (
@@ -263,14 +310,14 @@ export default function GenerationApproval({
             </p>
           </div>
 
-          {/* Mock mode */}
+          {/* Mock indicator */}
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
             <p className="text-xs font-medium text-amber-800">
               Mock mode · Local preview only
             </p>
           </div>
 
-          {/* Generate */}
+          {/* Generate button */}
           {status === "idle" && (
             <button
               type="button"
@@ -281,7 +328,7 @@ export default function GenerationApproval({
             </button>
           )}
 
-          {/* Loading */}
+          {/* Loading state */}
           {isGenerating && (
             <div
               role="status"
@@ -295,7 +342,7 @@ export default function GenerationApproval({
             </div>
           )}
 
-          {/* Completed */}
+          {/* Completed state */}
           {status === "completed" && (
             <div className="space-y-3">
               <div
@@ -307,8 +354,8 @@ export default function GenerationApproval({
                 </p>
 
                 <p className="mt-2 text-xs leading-5 text-muted">
-                  View, compare or download your
-                  preview from the creative canvas.
+                  Save your project to keep the
+                  generated preview on this browser.
                 </p>
               </div>
 
@@ -322,7 +369,7 @@ export default function GenerationApproval({
             </div>
           )}
 
-          {/* Failed */}
+          {/* Failed state */}
           {status === "failed" && (
             <div className="rounded-xl border border-red-200 bg-red-50 p-4">
               <p
@@ -342,7 +389,7 @@ export default function GenerationApproval({
             </div>
           )}
 
-          {/* Cancel */}
+          {/* Cancel approval */}
           <button
             type="button"
             onClick={handleCancelApproval}

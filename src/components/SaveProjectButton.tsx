@@ -5,6 +5,7 @@ import { useState } from "react";
 import { saveConversation } from "@/lib/conversationService";
 
 import { useProject } from "@/context/ProjectContext";
+import { usePreview } from "@/context/PreviewContext";
 
 import type {
   Conversation,
@@ -12,6 +13,8 @@ import type {
 } from "@/types/conversation";
 
 import type { CreativeBrief } from "@/types/creative";
+
+import type { GeneratedMedia } from "@/types/generation";
 
 type SaveProjectButtonProps = {
   selectedFile: File;
@@ -27,6 +30,7 @@ type SavedSnapshot = {
   generationPrompt: string;
   falConversationId: string | null;
   selectedFile: File;
+  generatedMedia: GeneratedMedia[];
 };
 
 export default function SaveProjectButton({
@@ -38,6 +42,8 @@ export default function SaveProjectButton({
 }: SaveProjectButtonProps) {
   const { activeProject } = useProject();
 
+  const { generatedMedia, status } = usePreview();
+
   const [isSaving, setIsSaving] = useState(false);
 
   const [savedSnapshot, setSavedSnapshot] =
@@ -45,13 +51,12 @@ export default function SaveProjectButton({
 
   const [error, setError] = useState("");
 
-  // Use the current or restored fal conversation ID
   const currentFalConversationId =
     falConversationId ??
     activeProject?.falConversationId ??
     null;
 
-  // Detect changes since the last save
+  // Detect unsaved changes
   const isSaved =
     savedSnapshot !== null &&
     savedSnapshot.messages === messages &&
@@ -59,10 +64,18 @@ export default function SaveProjectButton({
     savedSnapshot.generationPrompt === generationPrompt &&
     savedSnapshot.falConversationId ===
       currentFalConversationId &&
-    savedSnapshot.selectedFile === selectedFile;
+    savedSnapshot.selectedFile === selectedFile &&
+    savedSnapshot.generatedMedia === generatedMedia;
+
+  const isGenerating = status === "generating";
 
   async function handleSave() {
-    if (isSaving || isSaved || messages.length === 0) {
+    if (
+      isSaving ||
+      isSaved ||
+      isGenerating ||
+      messages.length === 0
+    ) {
       return;
     }
 
@@ -71,31 +84,23 @@ export default function SaveProjectButton({
 
     try {
       const conversation: Conversation = {
-        // Preserve existing project identity
         id: activeProject?.id ?? messages[0].id,
 
         title: brief.prompt.trim().slice(0, 60),
 
-        // Save remote conversation reference
         falConversationId: currentFalConversationId,
 
-        // Store original product
         productImage: selectedFile,
 
-        // Store conversation history
         messages,
 
-        // Store creative preferences
         brief,
 
-        // Store generation instructions
         generationPrompt,
 
-        // Preserve previously generated media
-        generatedMedia:
-          activeProject?.generatedMedia ?? [],
+        // Persist all generated images
+        generatedMedia,
 
-        // Preserve original creation timestamp
         createdAt:
           activeProject?.createdAt ??
           messages[0].createdAt,
@@ -105,18 +110,27 @@ export default function SaveProjectButton({
 
       await saveConversation(conversation);
 
-      // Remember the successfully saved state
       setSavedSnapshot({
         messages,
         brief,
         generationPrompt,
         falConversationId: currentFalConversationId,
         selectedFile,
+        generatedMedia,
       });
-    } catch {
-      setError(
-        "Unable to save project. Please try again."
-      );
+    } catch (err) {
+      if (
+        err instanceof DOMException &&
+        err.name === "QuotaExceededError"
+      ) {
+        setError(
+          "Browser storage is full. Free some space and try again."
+        );
+      } else {
+        setError(
+          "Unable to save project. Please try again."
+        );
+      }
     } finally {
       setIsSaving(false);
     }
@@ -130,6 +144,7 @@ export default function SaveProjectButton({
         disabled={
           isSaving ||
           isSaved ||
+          isGenerating ||
           messages.length === 0
         }
         className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70"
@@ -142,12 +157,24 @@ export default function SaveProjectButton({
       </button>
 
       {isSaved && (
-        <p
+        <div
           role="status"
-          className="mt-2 text-center text-xs text-muted"
+          className="mt-2 text-center"
         >
-          Saved on this browser.
-        </p>
+          <p className="text-xs text-muted">
+            Saved on this browser.
+          </p>
+
+          {generatedMedia.length > 0 && (
+            <p className="mt-1 text-xs text-primary">
+              {generatedMedia.length} generated{" "}
+              {generatedMedia.length === 1
+                ? "preview"
+                : "previews"}{" "}
+              saved.
+            </p>
+          )}
+        </div>
       )}
 
       {error && (

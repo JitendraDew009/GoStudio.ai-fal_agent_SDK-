@@ -1,11 +1,33 @@
 // Supported media formats
 export type MediaType = "image" | "video";
 
+// Media generation source
+export type MediaProvider = "mock" | "fal";
+
 // Generated media information
 export type GeneratedMedia = {
   id: string;
-  url: string;
+
+  // Remote media URL, when available
+  url?: string;
+
+  // Persistent local media
+  blob?: Blob;
+
   type: MediaType;
+
+  // Generation source
+  provider?: MediaProvider;
+
+  // Original generation instructions
+  prompt?: string;
+
+  // File information
+  fileName?: string;
+
+  mimeType?: string;
+
+  // Generation timestamp
   createdAt: string;
 };
 

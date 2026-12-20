@@ -10,24 +10,40 @@ import {
 
 import type { Conversation } from "@/types/conversation";
 
+import type { GeneratedMedia } from "@/types/generation";
+
 type ProjectSession = {
   file: File;
+
   previewUrl: string;
+
   project: Conversation | null;
+
+  restoredMedia: GeneratedMedia | null;
+
+  restoredMediaUrl: string | null;
 };
 
 type ProjectContextType = {
   activeProject: Conversation | null;
+
   selectedFile: File | null;
+
   previewUrl: string | null;
+
+  restoredMedia: GeneratedMedia | null;
+
+  restoredMediaUrl: string | null;
+
   openProject: (project: Conversation) => void;
+
   selectProduct: (file: File) => void;
+
   clearProject: () => void;
 };
 
-const ProjectContext = createContext<ProjectContextType | null>(
-  null
-);
+const ProjectContext =
+  createContext<ProjectContextType | null>(null);
 
 export function ProjectProvider({
   children,
@@ -37,34 +53,75 @@ export function ProjectProvider({
   const [session, setSession] =
     useState<ProjectSession | null>(null);
 
-  // Release unused preview URLs
+  // Release unused object URLs
   useEffect(() => {
     if (!session) return;
 
     return () => {
       URL.revokeObjectURL(session.previewUrl);
+
+      if (
+        session.restoredMediaUrl &&
+        session.restoredMedia?.blob
+      ) {
+        URL.revokeObjectURL(
+          session.restoredMediaUrl
+        );
+      }
     };
   }, [session]);
 
-  // Restore saved project
+  // Restore a saved project
   function openProject(project: Conversation) {
+    const generatedMedia =
+      project.generatedMedia ?? [];
+
+    // Find the latest locally saved image
+    const latestImage = [...generatedMedia]
+      .reverse()
+      .find(
+        (media) =>
+          media.type === "image" &&
+          media.blob instanceof Blob &&
+          media.blob.size > 0
+      );
+
+    // Create a fresh preview URL from stored Blob
+    const restoredMediaUrl = latestImage?.blob
+      ? URL.createObjectURL(latestImage.blob)
+      : null;
+
     setSession({
       file: project.productImage,
-      previewUrl: URL.createObjectURL(project.productImage),
+
+      previewUrl: URL.createObjectURL(
+        project.productImage
+      ),
+
       project,
+
+      restoredMedia: latestImage ?? null,
+
+      restoredMediaUrl,
     });
   }
 
-  // Start with a newly selected product
+  // Start a new product session
   function selectProduct(file: File) {
     setSession({
       file,
+
       previewUrl: URL.createObjectURL(file),
+
       project: null,
+
+      restoredMedia: null,
+
+      restoredMediaUrl: null,
     });
   }
 
-  // Clear current workspace
+  // Reset workspace
   function clearProject() {
     setSession(null);
   }
@@ -72,11 +129,25 @@ export function ProjectProvider({
   return (
     <ProjectContext.Provider
       value={{
-        activeProject: session?.project ?? null,
-        selectedFile: session?.file ?? null,
-        previewUrl: session?.previewUrl ?? null,
+        activeProject:
+          session?.project ?? null,
+
+        selectedFile:
+          session?.file ?? null,
+
+        previewUrl:
+          session?.previewUrl ?? null,
+
+        restoredMedia:
+          session?.restoredMedia ?? null,
+
+        restoredMediaUrl:
+          session?.restoredMediaUrl ?? null,
+
         openProject,
+
         selectProduct,
+
         clearProject,
       }}
     >

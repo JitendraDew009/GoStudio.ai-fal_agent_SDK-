@@ -4,9 +4,14 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useState,
   type ReactNode,
 } from "react";
+
+import { useProject } from "@/context/ProjectContext";
+
+import type { GeneratedMedia } from "@/types/generation";
 
 type PreviewStatus =
   | "idle"
@@ -16,10 +21,20 @@ type PreviewStatus =
 
 type PreviewContextType = {
   generatedUrl: string | null;
+
+  generatedMedia: GeneratedMedia[];
+
   status: PreviewStatus;
+
   startGeneration: () => void;
-  completeGeneration: (url: string) => void;
+
+  completeGeneration: (
+    media: GeneratedMedia,
+    url: string
+  ) => void;
+
   failGeneration: () => void;
+
   resetGeneration: () => void;
 };
 
@@ -31,30 +46,68 @@ export function PreviewProvider({
 }: {
   children: ReactNode;
 }) {
+  const {
+    activeProject,
+    restoredMediaUrl,
+  } = useProject();
+
+  // Restore generated media history
+  const [generatedMedia, setGeneratedMedia] =
+    useState<GeneratedMedia[]>(
+      activeProject?.generatedMedia ?? []
+    );
+
+  // Restore latest image preview
   const [generatedUrl, setGeneratedUrl] =
-    useState<string | null>(null);
+    useState<string | null>(
+      restoredMediaUrl ?? null
+    );
 
   const [status, setStatus] =
-    useState<PreviewStatus>("idle");
+    useState<PreviewStatus>(
+      restoredMediaUrl ? "completed" : "idle"
+    );
 
+  // Release locally created preview URLs
+  useEffect(() => {
+    if (
+      !generatedUrl ||
+      generatedUrl === restoredMediaUrl ||
+      !generatedUrl.startsWith("blob:")
+    ) {
+      return;
+    }
+
+    return () => {
+      URL.revokeObjectURL(generatedUrl);
+    };
+  }, [generatedUrl, restoredMediaUrl]);
+
+  // Start generation
   const startGeneration = useCallback(() => {
-    setGeneratedUrl(null);
     setStatus("generating");
   }, []);
 
+  // Store completed generation
   const completeGeneration = useCallback(
-    (url: string) => {
+    (media: GeneratedMedia, url: string) => {
+      setGeneratedMedia((previous) => [
+        ...previous,
+        media,
+      ]);
+
       setGeneratedUrl(url);
       setStatus("completed");
     },
     []
   );
 
+  // Handle generation failure
   const failGeneration = useCallback(() => {
-    setGeneratedUrl(null);
     setStatus("failed");
   }, []);
 
+  // Reset current preview without deleting history
   const resetGeneration = useCallback(() => {
     setGeneratedUrl(null);
     setStatus("idle");
@@ -64,6 +117,7 @@ export function PreviewProvider({
     <PreviewContext.Provider
       value={{
         generatedUrl,
+        generatedMedia,
         status,
         startGeneration,
         completeGeneration,
