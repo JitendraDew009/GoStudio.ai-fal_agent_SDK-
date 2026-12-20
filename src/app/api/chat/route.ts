@@ -8,6 +8,7 @@ import { isBriefComplete } from "@/lib/clarification";
 import { buildGenerationPrompt } from "@/lib/promptBuilder";
 import { getFalAgent } from "@/lib/falClient";
 import { createFalConversation } from "@/lib/falConversation";
+import { uploadProductImage } from "@/lib/falStorage";
 
 const platforms: Platform[] = [
   "Instagram",
@@ -32,6 +33,7 @@ const maxSize = 10 * 1024 * 1024;
 export async function POST(request: Request) {
   let formData: FormData;
 
+  // Read form data
   try {
     formData = await request.formData();
   } catch {
@@ -41,7 +43,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // Read incoming request
   const message = formData.get("message");
   const image = formData.get("image");
   const action = formData.get("action") ?? "chat";
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
 
   const trimmedMessage = message.trim();
 
-  // Validate image
+  // Validate product image
   if (!(image instanceof File) || image.size === 0) {
     return Response.json(
       { error: "Product image is required" },
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
     );
   }
 
-  // Prepare image metadata
+  // Image metadata
   const imageInfo = {
     name: image.name,
     type: image.type,
@@ -100,7 +101,7 @@ export async function POST(request: Request) {
     const isLiveMode =
       process.env.FAL_AGENT_MODE === "live";
 
-    // Mock development mode
+    // Mock mode
     if (!isLiveMode) {
       return Response.json({
         role: "assistant",
@@ -111,7 +112,7 @@ export async function POST(request: Request) {
       });
     }
 
-    // Restrict live testing to local development
+    // Development-only live access
     if (process.env.NODE_ENV !== "development") {
       return Response.json(
         {
@@ -121,51 +122,77 @@ export async function POST(request: Request) {
       );
     }
 
-    // Real fal Agent integration
+    // Read existing conversation ID
+    const existingConversationId =
+      formData.get("conversationId");
+
+    if (
+      existingConversationId !== null &&
+      (
+        typeof existingConversationId !== "string" ||
+        !existingConversationId.trim() ||
+        existingConversationId.length > 128
+      )
+    ) {
+      return Response.json(
+        { error: "Invalid conversation ID" },
+        { status: 400 }
+      );
+    }
+
+    let conversationId: string | undefined;
+
     try {
+      // Initialize fal Agent
       const agent = getFalAgent();
 
-      // Read existing conversation ID
-const existingConversationId =
-  formData.get("conversationId");
-
-if (
-  existingConversationId !== null &&
-  (
-    typeof existingConversationId !== "string" ||
-    !existingConversationId.trim() ||
-    existingConversationId.length > 128
-  )
-) {
-  return Response.json(
-    {
-      error: "Invalid conversation ID",
-    },
-    { status: 400 }
-  );
-}
-
-      // Reuse an existing conversation or create a new one
+      // Create or reuse conversation
       const conversation = existingConversationId
         ? await agent.conversations.retrieve(
             existingConversationId.trim()
           )
         : await createFalConversation(trimmedMessage);
 
+      conversationId = conversation.id;
+
+      // Upload product image
+      const uploadedImage =
+        await uploadProductImage(image);
+
+      // Prepare creative instructions
+      const instructions = [
+        "You are a creative advertising assistant.",
+        "Analyze the supplied product image.",
+        "Identify visible product characteristics.",
+        "Suggest a suitable advertising direction.",
+        "Preserve the original product identity.",
+        "Do not invent product claims.",
+        "Do not generate images, videos or audio.",
+        "Do not execute generation models.",
+        "Keep your response concise.",
+        "",
+        `User request: ${trimmedMessage}`,
+      ].join("\n");
+
+      // Send image and message to fal Agent
       const response = await agent.run(
         {
           conversation: conversation.id,
-
           input: [
-            "You are a creative advertising assistant.",
-            "Provide a short creative direction for the user's request.",
-            "Do not generate images, videos, audio or other media.",
-            "Do not execute generation models.",
-            "Do not claim to have inspected the product image.",
-            "Keep your response concise and helpful.",
-            "",
-            `User request: ${trimmedMessage}`,
-          ].join("\n"),
+            {
+              role: "user",
+              content: [
+                {
+                  type: "input_text",
+                  text: instructions,
+                },
+                {
+                  type: "input_image",
+                  image_url: uploadedImage.url,
+                },
+              ],
+            },
+          ],
         },
         {
           timeoutMs: 60000,
@@ -176,7 +203,8 @@ if (
       if (response.error) {
         return Response.json(
           {
-            error: "The creative assistant could not respond.",
+            error:
+              "The creative assistant could not respond.",
             conversationId: conversation.id,
             responseId: response.id,
           },
@@ -184,7 +212,7 @@ if (
         );
       }
 
-      // Handle pending questions or approvals
+      // Handle pending questions and approvals
       if (response.pending_inputs?.length) {
         return Response.json({
           role: "assistant",
@@ -201,7 +229,9 @@ if (
         });
       }
 
-      const assistantText = response.output_text?.trim();
+      // Extract assistant response
+      const assistantText =
+        response.output_text?.trim();
 
       if (!assistantText) {
         return Response.json(
@@ -214,6 +244,7 @@ if (
         );
       }
 
+      // Successful live response
       return Response.json({
         role: "assistant",
         message: assistantText,
@@ -228,7 +259,8 @@ if (
       return Response.json(
         {
           error:
-            "Unable to connect to the creative assistant. Please try again.",
+            "Unable to process the request. Please try again.",
+          conversationId,
         },
         { status: 502 }
       );
@@ -248,14 +280,17 @@ if (
     (item) => item === style
   );
 
-  // Validate creative preferences
+  // Validate platform and style
   if (!validPlatform || !validStyle) {
     return Response.json(
-      { error: "Invalid platform or visual style" },
+      {
+        error: "Invalid platform or visual style",
+      },
       { status: 400 }
     );
   }
 
+  // Validate preservation preference
   if (
     preserveProduct !== "true" &&
     preserveProduct !== "false"
@@ -268,7 +303,7 @@ if (
     );
   }
 
-  // Build creative brief
+  // Create creative brief
   const brief: CreativeBrief = {
     prompt: trimmedMessage,
     platform: validPlatform,
@@ -283,9 +318,10 @@ if (
     );
   }
 
-  // Build generation instructions
+  // Build final generation prompt
   const generationPrompt = buildGenerationPrompt(brief);
 
+  // Return prepared creative instructions
   return Response.json({
     role: "assistant",
     message: `Your ${brief.style} advertisement brief for ${brief.platform} is ready.`,
