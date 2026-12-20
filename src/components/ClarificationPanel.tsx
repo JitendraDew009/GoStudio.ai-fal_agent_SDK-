@@ -4,6 +4,7 @@ import { useProject } from "@/context/ProjectContext";
 import type { GenerationState } from "@/types/generation";
 import type { ConversationMessage,} from "@/types/conversation";
 import { useReducer, useState } from "react";
+import GenerationApproval from "./GenerationApproval";
 
 import {
   initialCreativeBrief,
@@ -256,6 +257,12 @@ const [generation, dispatch] = useReducer(
                 </p>
               </div>
             </details>
+            <GenerationApproval
+              key={generation.prompt}
+              generationPrompt={generation.prompt}
+            />
+
+            
             <SaveProjectButton
                 selectedFile={selectedFile}
                 messages={messages}
