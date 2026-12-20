@@ -6,6 +6,8 @@ import type {
 
 import { isBriefComplete } from "@/lib/clarification";
 import { buildGenerationPrompt } from "@/lib/promptBuilder";
+import { getFalAgent } from "@/lib/falClient";
+import { createFalConversation } from "@/lib/falConversation";
 
 const platforms: Platform[] = [
   "Instagram",
@@ -18,6 +20,14 @@ const styles: VisualStyle[] = [
   "Minimal",
   "Lifestyle",
 ];
+
+const allowedTypes = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+];
+
+const maxSize = 10 * 1024 * 1024;
 
 export async function POST(request: Request) {
   let formData: FormData;
@@ -36,7 +46,7 @@ export async function POST(request: Request) {
   const image = formData.get("image");
   const action = formData.get("action") ?? "chat";
 
-  // Validate request type
+  // Validate action
   if (action !== "chat" && action !== "brief") {
     return Response.json(
       { error: "Invalid request type" },
@@ -52,7 +62,9 @@ export async function POST(request: Request) {
     );
   }
 
-  // Validate product image
+  const trimmedMessage = message.trim();
+
+  // Validate image
   if (!(image instanceof File) || image.size === 0) {
     return Response.json(
       { error: "Product image is required" },
@@ -60,20 +72,14 @@ export async function POST(request: Request) {
     );
   }
 
-  const allowedTypes = [
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-  ];
-
   if (!allowedTypes.includes(image.type)) {
     return Response.json(
-      { error: "Only JPG, PNG and WebP images are allowed" },
+      {
+        error: "Only JPG, PNG and WebP images are allowed",
+      },
       { status: 400 }
     );
   }
-
-  const maxSize = 10 * 1024 * 1024;
 
   if (image.size > maxSize) {
     return Response.json(
@@ -89,14 +95,121 @@ export async function POST(request: Request) {
     size: image.size,
   };
 
-  // Handle initial chat
+  // Handle chat requests
   if (action === "chat") {
-    return Response.json({
-      role: "assistant",
-      message: `Received ${image.name}. Let's refine your creative preferences.`,
-      image: imageInfo,
-      mock: true,
-    });
+    const isLiveMode =
+      process.env.FAL_AGENT_MODE === "live";
+
+    // Mock development mode
+    if (!isLiveMode) {
+      return Response.json({
+        role: "assistant",
+        message: `Received ${image.name}. Let's refine your creative preferences.`,
+        image: imageInfo,
+        provider: "mock",
+        mock: true,
+      });
+    }
+
+    // Restrict live testing to local development
+    if (process.env.NODE_ENV !== "development") {
+      return Response.json(
+        {
+          error: "Live Agent access is unavailable.",
+        },
+        { status: 403 }
+      );
+    }
+
+    // Real fal Agent integration
+    try {
+      const agent = getFalAgent();
+
+      const conversation = await createFalConversation(
+        trimmedMessage
+      );
+
+      const response = await agent.run(
+        {
+          conversation: conversation.id,
+
+          input: [
+            "You are a creative advertising assistant.",
+            "Provide a short creative direction for the user's request.",
+            "Do not generate images, videos, audio or other media.",
+            "Do not execute generation models.",
+            "Do not claim to have inspected the product image.",
+            "Keep your response concise and helpful.",
+            "",
+            `User request: ${trimmedMessage}`,
+          ].join("\n"),
+        },
+        {
+          timeoutMs: 60000,
+        }
+      );
+
+      // Handle agent failure
+      if (response.error) {
+        return Response.json(
+          {
+            error: "The creative assistant could not respond.",
+            conversationId: conversation.id,
+            responseId: response.id,
+          },
+          { status: 502 }
+        );
+      }
+
+      // Handle pending questions or approvals
+      if (response.pending_inputs?.length) {
+        return Response.json({
+          role: "assistant",
+          message:
+            response.output_text?.trim() ||
+            "The assistant needs additional input.",
+          conversationId: conversation.id,
+          responseId: response.id,
+          status: "waiting_for_input",
+          pendingInputs: response.pending_inputs,
+          image: imageInfo,
+          provider: "fal",
+          mock: false,
+        });
+      }
+
+      const assistantText = response.output_text?.trim();
+
+      if (!assistantText) {
+        return Response.json(
+          {
+            error: "The assistant returned no text.",
+            conversationId: conversation.id,
+            responseId: response.id,
+          },
+          { status: 502 }
+        );
+      }
+
+      return Response.json({
+        role: "assistant",
+        message: assistantText,
+        conversationId: conversation.id,
+        responseId: response.id,
+        status: response.status,
+        image: imageInfo,
+        provider: "fal",
+        mock: false,
+      });
+    } catch {
+      return Response.json(
+        {
+          error:
+            "Unable to connect to the creative assistant. Please try again.",
+        },
+        { status: 502 }
+      );
+    }
   }
 
   // Read creative preferences
@@ -125,14 +238,16 @@ export async function POST(request: Request) {
     preserveProduct !== "false"
   ) {
     return Response.json(
-      { error: "Invalid product preservation preference" },
+      {
+        error: "Invalid product preservation preference",
+      },
       { status: 400 }
     );
   }
 
   // Build creative brief
   const brief: CreativeBrief = {
-    prompt: message.trim(),
+    prompt: trimmedMessage,
     platform: validPlatform,
     style: validStyle,
     preserveProduct: preserveProduct === "true",
@@ -145,10 +260,9 @@ export async function POST(request: Request) {
     );
   }
 
-  // Build final generation prompt
+  // Build generation instructions
   const generationPrompt = buildGenerationPrompt(brief);
 
-  // Return prepared generation instructions
   return Response.json({
     role: "assistant",
     message: `Your ${brief.style} advertisement brief for ${brief.platform} is ready.`,
@@ -156,6 +270,7 @@ export async function POST(request: Request) {
     generationPrompt,
     image: imageInfo,
     status: "ready",
+    provider: "local",
     mock: true,
   });
 }
