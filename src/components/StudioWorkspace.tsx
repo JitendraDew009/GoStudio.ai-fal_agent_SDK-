@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ChangeEvent } from "react";
-
+import VideoChatPanel from "./VideoChatPanel";
 import ProductUpload from "./ProductUpload";
 import StudioCanvas from "./StudioCanvas";
 import ChatPanel from "./ChatPanel";
@@ -119,17 +119,29 @@ export default function StudioWorkspace() {
     );
   }
 
-  // Video workspace
-  if (selectedFile.type.startsWith("video/")) {
-    return (
-      <VideoCanvas
-        key={previewUrl}
-        file={selectedFile}
-        previewUrl={previewUrl}
-        onRemove={handleRemove}
+// Video workspace
+if (selectedFile.type.startsWith("video/")) {
+  return (
+    <div
+      key={previewUrl}
+      className="grid min-h-0 flex-1 grid-cols-1 lg:h-[calc(100dvh-65px)] lg:flex-none lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]"
+    >
+      {/* Original video canvas */}
+      <div className="flex min-h-0 min-w-0 flex-col lg:overflow-y-auto">
+        <VideoCanvas
+          file={selectedFile}
+          previewUrl={previewUrl}
+          onRemove={handleRemove}
+        />
+      </div>
+
+      {/* Video creative assistant */}
+      <VideoChatPanel
+        selectedFile={selectedFile}
       />
-    );
-  }
+    </div>
+  );
+}
 
   // Image workspace
   return (
