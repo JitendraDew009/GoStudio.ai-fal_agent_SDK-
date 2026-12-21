@@ -5,7 +5,10 @@ import type { GenerationState } from "@/types/generation";
 import type { ConversationMessage,} from "@/types/conversation";
 import { useReducer, useState } from "react";
 import GenerationApproval from "./GenerationApproval";
-
+import {
+  buildGenerationPrompt,
+  extractRefinements,
+} from "@/lib/promptBuilder";
 import {
   initialCreativeBrief,
   type CreativeBrief,
@@ -56,6 +59,15 @@ const [generation, dispatch] = useReducer(
   generationReducer,
   restoredGeneration
 );
+ // Extract follow-up instructions
+const refinements = extractRefinements(messages);
+
+// Combine the original brief with conversation refinements
+const effectiveGenerationPrompt =
+  generation.status === "ready" &&
+  isBriefComplete(brief)
+    ? buildGenerationPrompt(brief, refinements)
+    : "";
 
   const question = getNextQuestion(brief);
 
@@ -253,23 +265,60 @@ const [generation, dispatch] = useReducer(
 
               <div className="mt-3 max-h-56 overflow-y-auto rounded-lg bg-background p-4">
                 <p className="text-xs leading-6 break-words whitespace-pre-wrap text-foreground">
-                  {generation.prompt}
+                  {effectiveGenerationPrompt}
                 </p>
               </div>
             </details>
+
+            {/* Conversation refinements */}
+{refinements.length > 0 && (
+  <div className="mt-5 rounded-xl border border-primary/20 bg-primary/5 p-4">
+    <div className="flex items-center justify-between gap-3">
+      <h4 className="text-sm font-semibold text-primary">
+        Creative refinements
+      </h4>
+
+      <span className="rounded-full bg-primary px-2.5 py-1 text-xs text-white">
+        {refinements.length}
+      </span>
+    </div>
+
+    <ol className="mt-3 space-y-3">
+      {refinements.map((instruction, index) => (
+        <li
+          key={`${index}-${instruction}`}
+          className="flex items-start gap-3 text-sm"
+        >
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-medium text-primary">
+            {index + 1}
+          </span>
+
+          <span className="min-w-0 break-words leading-5">
+            {instruction}
+          </span>
+        </li>
+      ))}
+    </ol>
+
+    <p className="mt-4 text-xs leading-5 text-muted">
+      These instructions are included in your
+      updated creative prompt.
+    </p>
+  </div>
+)}
             <GenerationApproval
-                key={generation.prompt}
-                generationPrompt={generation.prompt}
-                selectedFile={selectedFile}
-              />
+              key={effectiveGenerationPrompt}
+              generationPrompt={effectiveGenerationPrompt}
+              selectedFile={selectedFile}
+            />
 
 
             <SaveProjectButton
-                selectedFile={selectedFile}
-                messages={messages}
-                brief={brief}
-                generationPrompt={generation.prompt}
-                falConversationId={falConversationId}
+              selectedFile={selectedFile}
+              messages={messages}
+              brief={brief}
+              generationPrompt={effectiveGenerationPrompt}
+              falConversationId={falConversationId}
             />
           </div>
         )}
