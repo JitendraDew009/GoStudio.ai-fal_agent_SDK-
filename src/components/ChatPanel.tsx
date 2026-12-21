@@ -116,7 +116,15 @@ export default function ChatPanel({
       formData.append("action", "chat");
       formData.append("message", trimmedMessage);
       formData.append("image", selectedFile);
+      // Identify follow-up messages
+      const isFollowUp = messages.some(
+        (item) => item.role === "user"
+      );
 
+      formData.append(
+        "isFollowUp",
+        String(isFollowUp)
+      );
       // Reuse existing fal conversation
       if (falConversationId) {
         formData.append(

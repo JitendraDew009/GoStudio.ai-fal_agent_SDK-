@@ -1,8 +1,4 @@
-import type {
-  CreativeBrief,
-  Platform,
-  VisualStyle,
-} from "@/types/creative";
+import type { CreativeBrief, Platform, VisualStyle } from "@/types/creative";
 
 import { isBriefComplete } from "@/lib/clarification";
 import { buildGenerationPrompt } from "@/lib/promptBuilder";
@@ -10,23 +6,11 @@ import { getFalAgent } from "@/lib/falClient";
 import { createFalConversation } from "@/lib/falConversation";
 import { uploadProductImage } from "@/lib/falStorage";
 
-const platforms: Platform[] = [
-  "Instagram",
-  "Website",
-  "Marketplace",
-];
+const platforms: Platform[] = ["Instagram", "Website", "Marketplace"];
 
-const styles: VisualStyle[] = [
-  "Premium",
-  "Minimal",
-  "Lifestyle",
-];
+const styles: VisualStyle[] = ["Premium", "Minimal", "Lifestyle"];
 
-const allowedTypes = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-];
+const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
 const maxSize = 4_000_000;
 
@@ -39,7 +23,7 @@ export async function POST(request: Request) {
   } catch {
     return Response.json(
       { error: "Unable to read form data" },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -49,18 +33,12 @@ export async function POST(request: Request) {
 
   // Validate action
   if (action !== "chat" && action !== "brief") {
-    return Response.json(
-      { error: "Invalid request type" },
-      { status: 400 }
-    );
+    return Response.json({ error: "Invalid request type" }, { status: 400 });
   }
 
   // Validate message
   if (typeof message !== "string" || !message.trim()) {
-    return Response.json(
-      { error: "Message is required" },
-      { status: 400 }
-    );
+    return Response.json({ error: "Message is required" }, { status: 400 });
   }
 
   const trimmedMessage = message.trim();
@@ -69,7 +47,7 @@ export async function POST(request: Request) {
   if (!(image instanceof File) || image.size === 0) {
     return Response.json(
       { error: "Product image is required" },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -78,14 +56,14 @@ export async function POST(request: Request) {
       {
         error: "Only JPG, PNG and WebP images are allowed",
       },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
   if (image.size > maxSize) {
     return Response.json(
       { error: "Image must be 10 MB or smaller" },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -98,45 +76,54 @@ export async function POST(request: Request) {
 
   // Handle chat requests
   if (action === "chat") {
-    const isLiveMode =
-      process.env.FAL_AGENT_MODE === "live";
+    const isLiveMode = process.env.FAL_AGENT_MODE === "live";
 
     // Mock mode
     if (!isLiveMode) {
+      const isFollowUp = formData.get("isFollowUp") === "true";
+
+      let assistantMessage: string;
+
+      if (isFollowUp) {
+        assistantMessage =
+          `I've added your refinement: "${trimmedMessage}"\n\n` +
+          "Review the updated creative instructions before approving your next preview.";
+      } else {
+        assistantMessage =
+          `I've received ${image.name}. ` +
+          "Let's choose your target platform and visual style to prepare your advertisement.";
+      }
+
       return Response.json({
         role: "assistant",
-        message: `Received ${image.name}. Let's refine your creative preferences.`,
+        message: assistantMessage,
         image: imageInfo,
         provider: "mock",
         mock: true,
       });
     }
-
     // Development-only live access
     if (process.env.NODE_ENV !== "development") {
       return Response.json(
         {
           error: "Live Agent access is unavailable.",
         },
-        { status: 403 }
+        { status: 403 },
       );
     }
 
     // Read existing conversation ID
-    const existingConversationId =
-      formData.get("conversationId");
+    const existingConversationId = formData.get("conversationId");
 
     if (
       existingConversationId !== null &&
-      (
-        typeof existingConversationId !== "string" ||
+      (typeof existingConversationId !== "string" ||
         !existingConversationId.trim() ||
-        existingConversationId.length > 128
-      )
+        existingConversationId.length > 128)
     ) {
       return Response.json(
         { error: "Invalid conversation ID" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -148,16 +135,13 @@ export async function POST(request: Request) {
 
       // Create or reuse conversation
       const conversation = existingConversationId
-        ? await agent.conversations.retrieve(
-            existingConversationId.trim()
-          )
+        ? await agent.conversations.retrieve(existingConversationId.trim())
         : await createFalConversation(trimmedMessage);
 
       conversationId = conversation.id;
 
       // Upload product image
-      const uploadedImage =
-        await uploadProductImage(image, conversation.id);
+      const uploadedImage = await uploadProductImage(image, conversation.id);
 
       // Prepare creative instructions
       const instructions = [
@@ -196,19 +180,18 @@ export async function POST(request: Request) {
         },
         {
           timeoutMs: 60000,
-        }
+        },
       );
 
       // Handle agent failure
       if (response.error) {
         return Response.json(
           {
-            error:
-              "The creative assistant could not respond.",
+            error: "The creative assistant could not respond.",
             conversationId: conversation.id,
             responseId: response.id,
           },
-          { status: 502 }
+          { status: 502 },
         );
       }
 
@@ -230,8 +213,7 @@ export async function POST(request: Request) {
       }
 
       // Extract assistant response
-      const assistantText =
-        response.output_text?.trim();
+      const assistantText = response.output_text?.trim();
 
       if (!assistantText) {
         return Response.json(
@@ -240,7 +222,7 @@ export async function POST(request: Request) {
             conversationId: conversation.id,
             responseId: response.id,
           },
-          { status: 502 }
+          { status: 502 },
         );
       }
 
@@ -258,11 +240,10 @@ export async function POST(request: Request) {
     } catch {
       return Response.json(
         {
-          error:
-            "Unable to process the request. Please try again.",
+          error: "Unable to process the request. Please try again.",
           conversationId,
         },
-        { status: 502 }
+        { status: 502 },
       );
     }
   }
@@ -272,13 +253,9 @@ export async function POST(request: Request) {
   const style = formData.get("style");
   const preserveProduct = formData.get("preserveProduct");
 
-  const validPlatform = platforms.find(
-    (item) => item === platform
-  );
+  const validPlatform = platforms.find((item) => item === platform);
 
-  const validStyle = styles.find(
-    (item) => item === style
-  );
+  const validStyle = styles.find((item) => item === style);
 
   // Validate platform and style
   if (!validPlatform || !validStyle) {
@@ -286,20 +263,17 @@ export async function POST(request: Request) {
       {
         error: "Invalid platform or visual style",
       },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
   // Validate preservation preference
-  if (
-    preserveProduct !== "true" &&
-    preserveProduct !== "false"
-  ) {
+  if (preserveProduct !== "true" && preserveProduct !== "false") {
     return Response.json(
       {
         error: "Invalid product preservation preference",
       },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -314,7 +288,7 @@ export async function POST(request: Request) {
   if (!isBriefComplete(brief)) {
     return Response.json(
       { error: "Creative brief is incomplete" },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
