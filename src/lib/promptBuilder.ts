@@ -4,6 +4,10 @@ import type {
   VisualStyle,
 } from "../types/creative";
 
+import type {
+  ConversationMessage,
+} from "../types/conversation";
+
 // Platform-specific creative guidance
 const platformInstructions: Record<Platform, string> = {
   Instagram:
@@ -28,9 +32,23 @@ const styleInstructions: Record<VisualStyle, string> = {
     "Show the product in a natural real-life setting with realistic lighting and context.",
 };
 
+// Extract follow-up instructions from conversation
+export function extractRefinements(
+  messages: ConversationMessage[]
+): string[] {
+  const userMessages = messages
+    .filter((message) => message.role === "user")
+    .map((message) => message.content.trim())
+    .filter((content) => content.length > 0);
+
+  // First user message is already in the creative brief
+  return userMessages.slice(1);
+}
+
 // Build generation instructions
 export function buildGenerationPrompt(
-  brief: CreativeBrief
+  brief: CreativeBrief,
+  refinements: string[] = []
 ): string {
   if (
     !brief.prompt.trim() ||
@@ -40,31 +58,70 @@ export function buildGenerationPrompt(
     throw new Error("Creative brief is incomplete.");
   }
 
+  const validRefinements = refinements
+    .map((instruction) => instruction.trim())
+    .filter((instruction) => instruction.length > 0);
+
   const instructions = [
     "Create a professional product advertisement using the supplied product image.",
 
-    `User request: ${brief.prompt.trim()}`,
+    `Original user request: ${brief.prompt.trim()}`,
 
     `Target platform: ${brief.platform}`,
 
     `Visual style: ${brief.style}`,
-
-    "Prioritize the selected platform and visual style if earlier instructions conflict.",
 
     platformInstructions[brief.platform],
 
     styleInstructions[brief.style],
   ];
 
+  // Include conversation refinements
+  if (validRefinements.length > 0) {
+    instructions.push(
+      "Additional user instructions in chronological order:"
+    );
+
+    const refinementList = validRefinements
+      .map(
+        (instruction, index) =>
+          `${index + 1}. ${instruction}`
+      )
+      .join("\n");
+
+    instructions.push(refinementList);
+
+    instructions.push(
+      "Apply the latest refinements while retaining compatible earlier instructions."
+    );
+
+    instructions.push(
+      "If two refinements conflict, prioritize the most recent one."
+    );
+  }
+
+  // Preserve selected creative preferences
+  instructions.push(
+    "Prioritize the selected platform and visual style when other instructions conflict with them."
+  );
+
+  // Product preservation
   if (brief.preserveProduct) {
     instructions.push(
       "Preserve the original product shape, packaging, colors, brand logo and label as faithfully as possible."
     );
+
+    instructions.push(
+      "Do not replace the product or invent branding, labels or product claims."
+    );
   }
 
+  // General quality instructions
   instructions.push(
     "Avoid distracting elements and unnecessary text.",
-    "Keep the product clearly visible."
+    "Keep the product clearly visible.",
+    "Maintain a clear visual hierarchy.",
+    "Use realistic lighting and consistent shadows."
   );
 
   return instructions.join("\n\n");
