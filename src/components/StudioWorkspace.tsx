@@ -9,6 +9,14 @@ import ChatPanel from "./ChatPanel";
 import { useProject } from "@/context/ProjectContext";
 import { PreviewProvider } from "@/context/PreviewContext";
 
+const MAX_IMAGE_SIZE = 4_000_000;
+
+const ALLOWED_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+];
+
 export default function StudioWorkspace() {
   const {
     selectedFile,
@@ -19,22 +27,9 @@ export default function StudioWorkspace() {
 
   const [error, setError] = useState("");
 
-  function handleFileChange(
-    event: ChangeEvent<HTMLInputElement>
-  ) {
-    const file = event.target.files?.[0];
-
-    if (!file) return;
-
-    event.target.value = "";
-
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-    ];
-
-    if (!allowedTypes.includes(file.type)) {
+  // Shared validation for local and URL images
+  function handleProductSelection(file: File) {
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       setError(
         "Please select a JPG, PNG or WebP image."
       );
@@ -46,15 +41,35 @@ export default function StudioWorkspace() {
       return;
     }
 
-    if (file.size > 4_000_000) {
-      setError("Image must be 10 MB or smaller.");
+    if (file.size > MAX_IMAGE_SIZE) {
+      setError("Image must be 4 MB or smaller.");
       return;
     }
 
     setError("");
+
     selectProduct(file);
   }
 
+  // Local file selection
+  function handleFileChange(
+    event: ChangeEvent<HTMLInputElement>
+  ) {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    event.target.value = "";
+
+    handleProductSelection(file);
+  }
+
+  // URL image selection
+  function handleUrlImport(file: File) {
+    handleProductSelection(file);
+  }
+
+  // Remove current product
   function handleRemove() {
     clearProject();
     setError("");
@@ -80,6 +95,7 @@ export default function StudioWorkspace() {
           previewUrl={previewUrl}
           error={error}
           onFileChange={handleFileChange}
+          onUrlImport={handleUrlImport}
           onRemove={handleRemove}
         />
       </div>
@@ -90,6 +106,8 @@ export default function StudioWorkspace() {
   return (
     <PreviewProvider key={previewUrl}>
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:h-[calc(100dvh-65px)] lg:flex-none lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+
+        {/* Creative canvas */}
         <div className="flex min-h-0 min-w-0 flex-col lg:overflow-y-auto">
           <StudioCanvas
             previewUrl={previewUrl}
@@ -108,6 +126,7 @@ export default function StudioWorkspace() {
           )}
         </div>
 
+        {/* Creative assistant */}
         <ChatPanel
           key={previewUrl}
           selectedFile={selectedFile}
