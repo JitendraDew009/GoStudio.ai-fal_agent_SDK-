@@ -8,7 +8,7 @@ const allowedImageTypes = [
   "image/webp",
 ];
 
-const maxImageSize = 10 * 1024 * 1024;
+const maxImageSize = 4_000_000;
 
 // Cache for 10 minutes
 const CACHE_DURATION = 10 * 60 * 1000;

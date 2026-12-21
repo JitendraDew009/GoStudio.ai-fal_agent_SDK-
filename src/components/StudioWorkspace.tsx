@@ -46,7 +46,7 @@ export default function StudioWorkspace() {
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
+    if (file.size > 4_000_000) {
       setError("Image must be 10 MB or smaller.");
       return;
     }

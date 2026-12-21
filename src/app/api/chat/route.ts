@@ -28,7 +28,7 @@ const allowedTypes = [
   "image/webp",
 ];
 
-const maxSize = 10 * 1024 * 1024;
+const maxSize = 4_000_000;
 
 export async function POST(request: Request) {
   let formData: FormData;
