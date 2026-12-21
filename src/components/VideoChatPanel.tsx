@@ -13,6 +13,7 @@ import type {
 type VideoChatPanelProps = {
   selectedFile: File;
 };
+import SaveVideoProjectButton from "./SaveVideoProjectButton";
 
 const suggestions = [
   {
@@ -272,6 +273,11 @@ export default function VideoChatPanel({
                 Your instructions are ready for review.
                 Add another message to refine them.
               </p>
+              <SaveVideoProjectButton
+                selectedFile={selectedFile}
+                messages={messages}
+                isLoading={isLoading}
+                />
             </div>
           </div>
         )}
