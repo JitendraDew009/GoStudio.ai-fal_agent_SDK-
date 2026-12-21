@@ -5,6 +5,8 @@ import { useState, type ChangeEvent } from "react";
 import ProductUpload from "./ProductUpload";
 import StudioCanvas from "./StudioCanvas";
 import ChatPanel from "./ChatPanel";
+import VideoUpload from "./VideoUpload";
+import VideoCanvas from "./VideoCanvas";
 
 import { useProject } from "@/context/ProjectContext";
 import { PreviewProvider } from "@/context/PreviewContext";
@@ -27,7 +29,7 @@ export default function StudioWorkspace() {
 
   const [error, setError] = useState("");
 
-  // Shared validation for local and URL images
+  // Shared image validation
   function handleProductSelection(file: File) {
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       setError(
@@ -51,7 +53,7 @@ export default function StudioWorkspace() {
     selectProduct(file);
   }
 
-  // Local file selection
+  // Local image upload
   function handleFileChange(
     event: ChangeEvent<HTMLInputElement>
   ) {
@@ -64,14 +66,22 @@ export default function StudioWorkspace() {
     handleProductSelection(file);
   }
 
-  // URL image selection
+  // Image URL import
   function handleUrlImport(file: File) {
     handleProductSelection(file);
   }
 
-  // Remove current product
+  // Validated video upload
+  function handleVideoSelect(file: File) {
+    setError("");
+
+    selectProduct(file);
+  }
+
+  // Clear current workspace
   function handleRemove() {
     clearProject();
+
     setError("");
   }
 
@@ -79,17 +89,19 @@ export default function StudioWorkspace() {
   if (!selectedFile || !previewUrl) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
+
         <div className="text-center">
           <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
             Start with your product.
           </h1>
 
           <p className="mt-4 text-lg text-muted">
-            Turn a product photo into your next
-            advertisement.
+            Bring your product photos and videos
+            into one creative workspace.
           </p>
         </div>
 
+        {/* Image upload and URL import */}
         <ProductUpload
           selectedFile={selectedFile}
           previewUrl={previewUrl}
@@ -98,11 +110,28 @@ export default function StudioWorkspace() {
           onUrlImport={handleUrlImport}
           onRemove={handleRemove}
         />
+
+        {/* Video upload */}
+        <VideoUpload
+          onVideoSelect={handleVideoSelect}
+        />
       </div>
     );
   }
 
-  // Active studio workspace
+  // Video workspace
+  if (selectedFile.type.startsWith("video/")) {
+    return (
+      <VideoCanvas
+        key={previewUrl}
+        file={selectedFile}
+        previewUrl={previewUrl}
+        onRemove={handleRemove}
+      />
+    );
+  }
+
+  // Image workspace
   return (
     <PreviewProvider key={previewUrl}>
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:h-[calc(100dvh-65px)] lg:flex-none lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
