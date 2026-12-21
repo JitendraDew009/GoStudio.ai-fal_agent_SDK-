@@ -46,7 +46,7 @@ function validateProductImage(file: File): void {
 
   if (file.size > maxImageSize) {
     throw new Error(
-      "Image must be 10 MB or smaller."
+      "Image must be 4 MB or smaller."
     );
   }
 }
