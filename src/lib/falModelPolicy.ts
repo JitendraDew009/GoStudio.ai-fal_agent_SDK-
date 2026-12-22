@@ -54,3 +54,36 @@ export function validateImageEditModel(
 
   return model;
 }
+
+// Prepare an approved image-editing plan step
+export function buildImageEditPlanStep(
+  instruction: string
+) {
+  const label = instruction.trim();
+
+  if (!label) {
+    throw new Error(
+      "Image editing instructions are required."
+    );
+  }
+
+  if (label.length > 500) {
+    throw new Error(
+      "Plan step must be 500 characters or fewer."
+    );
+  }
+
+  const endpointId = validateImageEditModel(
+    DEFAULT_IMAGE_EDIT_MODEL
+  );
+
+  return {
+    label,
+
+    endpoint_id: endpointId,
+
+    model_pinned: true,
+
+    requires_approval: true,
+  };
+}
