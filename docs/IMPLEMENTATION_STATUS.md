@@ -27,6 +27,7 @@ Working toward a complete, safe Product Studio implementation.
 - Project history search and generation counts
 - Terminal generation status handling
 - Offline prompt, model-policy and operation-ID tests
+- Selected generated version persistence and restoration
 
 ## In progress
 

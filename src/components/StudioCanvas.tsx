@@ -108,6 +108,7 @@ function CanvasContent({
   const {
     generatedUrl,
     generatedMedia,
+    selectGeneratedMedia,
     status,
   } = usePreview();
 
@@ -151,6 +152,7 @@ function CanvasContent({
       generatedUrl
     ) {
       setSelectedVersion(null);
+      selectGeneratedMedia(media, generatedUrl);
     } else {
       const url = URL.createObjectURL(media.blob);
 
@@ -158,6 +160,8 @@ function CanvasContent({
         id: media.id,
         url,
       });
+
+      selectGeneratedMedia(media, url);
     }
 
     // Keep comparison open when switching versions

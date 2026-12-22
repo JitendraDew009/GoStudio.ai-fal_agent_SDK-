@@ -24,6 +24,8 @@ type PreviewContextType = {
 
   generatedMedia: GeneratedMedia[];
 
+  selectedMediaId: string | null;
+
   status: PreviewStatus;
 
   startGeneration: () => void;
@@ -38,6 +40,11 @@ type PreviewContextType = {
   cancelGeneration: () => void;
 
   resetGeneration: () => void;
+
+  selectGeneratedMedia: (
+    media: GeneratedMedia,
+    url: string
+  ) => void;
 };
 
 const PreviewContext =
@@ -70,6 +77,13 @@ export function PreviewProvider({
       restoredMediaUrl ? "completed" : "idle"
     );
 
+  const [selectedMediaId, setSelectedMediaId] =
+    useState<string | null>(
+      activeProject?.selectedGenerationId ??
+      (activeProject?.generatedMedia ?? []).at(-1)?.id ??
+      null
+    );
+
   // Release locally created preview URLs
   useEffect(() => {
     if (
@@ -99,6 +113,7 @@ export function PreviewProvider({
       ]);
 
       setGeneratedUrl(url);
+      setSelectedMediaId(media.id);
       setStatus("completed");
     },
     []
@@ -117,20 +132,32 @@ export function PreviewProvider({
   // Reset preview without deleting history
   const resetGeneration = useCallback(() => {
     setGeneratedUrl(null);
+    setSelectedMediaId(null);
     setStatus("idle");
   }, []);
+
+  const selectGeneratedMedia = useCallback(
+    (media: GeneratedMedia, url: string) => {
+      setGeneratedUrl(url);
+      setSelectedMediaId(media.id);
+      setStatus("completed");
+    },
+    []
+  );
 
   return (
     <PreviewContext.Provider
       value={{
         generatedUrl,
         generatedMedia,
+        selectedMediaId,
         status,
         startGeneration,
         completeGeneration,
         failGeneration,
         cancelGeneration,
         resetGeneration,
+        selectGeneratedMedia,
       }}
     >
       {children}

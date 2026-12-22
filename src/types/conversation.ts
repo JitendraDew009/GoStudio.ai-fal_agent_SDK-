@@ -31,6 +31,9 @@ export type Conversation = {
   // Prepared generation instructions
   generationPrompt: string | null;
 
+  // Selected generated version for restoration
+  selectedGenerationId?: string | null;
+
   // Generated images and videos
   generatedMedia: GeneratedMedia[];
 

@@ -76,10 +76,12 @@ export function ProjectProvider({
     const generatedMedia =
       project.generatedMedia ?? [];
 
-    // Find the latest locally saved image
-    const latestImage = [...generatedMedia]
-      .reverse()
-      .find(
+    const selectedImage =
+      generatedMedia.find(
+        (media) =>
+          media.id === project.selectedGenerationId
+      ) ??
+      [...generatedMedia].reverse().find(
         (media) =>
           media.type === "image" &&
           media.blob instanceof Blob &&
@@ -87,8 +89,8 @@ export function ProjectProvider({
       );
 
     // Create a fresh preview URL from stored Blob
-    const restoredMediaUrl = latestImage?.blob
-      ? URL.createObjectURL(latestImage.blob)
+    const restoredMediaUrl = selectedImage?.blob
+      ? URL.createObjectURL(selectedImage.blob)
       : null;
 
     setSession({
@@ -100,7 +102,7 @@ export function ProjectProvider({
 
       project,
 
-      restoredMedia: latestImage ?? null,
+      restoredMedia: selectedImage ?? null,
 
       restoredMediaUrl,
     });

@@ -31,6 +31,7 @@ type SavedSnapshot = {
   falConversationId: string | null;
   selectedFile: File;
   generatedMedia: GeneratedMedia[];
+  selectedGenerationId: string | null;
 };
 
 export default function SaveProjectButton({
@@ -42,7 +43,11 @@ export default function SaveProjectButton({
 }: SaveProjectButtonProps) {
   const { activeProject } = useProject();
 
-  const { generatedMedia, status } = usePreview();
+  const {
+    generatedMedia,
+    selectedMediaId,
+    status,
+  } = usePreview();
 
   const [isSaving, setIsSaving] = useState(false);
 
@@ -65,7 +70,9 @@ export default function SaveProjectButton({
     savedSnapshot.falConversationId ===
       currentFalConversationId &&
     savedSnapshot.selectedFile === selectedFile &&
-    savedSnapshot.generatedMedia === generatedMedia;
+    savedSnapshot.generatedMedia === generatedMedia &&
+    savedSnapshot.selectedGenerationId ===
+      selectedMediaId;
 
   const isGenerating = status === "generating";
 
@@ -98,6 +105,8 @@ export default function SaveProjectButton({
 
         generationPrompt,
 
+        selectedGenerationId: selectedMediaId,
+
         // Persist all generated images
         generatedMedia,
 
@@ -117,6 +126,7 @@ export default function SaveProjectButton({
         falConversationId: currentFalConversationId,
         selectedFile,
         generatedMedia,
+        selectedGenerationId: selectedMediaId,
       });
     } catch (err) {
       if (
