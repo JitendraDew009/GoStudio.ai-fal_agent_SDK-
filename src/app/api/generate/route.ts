@@ -5,6 +5,14 @@ import {
   validateImageExecutionPermission,
 } from "@/lib/falImageExecution";
 
+import {
+  getOrCreateGenerationSession,
+} from "@/lib/generationSession";
+
+import {
+  registerGeneration,
+} from "@/lib/generationTracker";
+
 import { uploadProductImage } from "@/lib/falStorage";
 
 import type { Platform } from "@/types/creative";
@@ -118,7 +126,12 @@ export async function POST(request: Request) {
   if (mode === "mock") {
     try {
       const requestId = crypto.randomUUID();
+      const ownerId =
+        await getOrCreateGenerationSession();
 
+      if (process.env.NODE_ENV === "development") {
+        registerGeneration(requestId, ownerId);
+      }
       const preparedRequest = buildFalGenerationRequest({
         conversationId: `mock-${requestId}`,
         prompt: prompt.trim(),
@@ -215,7 +228,9 @@ export async function POST(request: Request) {
       { status: 403 }
     );
   }
-
+  // Associate generation with browser session
+      const ownerId =
+        await getOrCreateGenerationSession();
   // Upload original product image
   let uploadedImage;
 
@@ -241,6 +256,11 @@ export async function POST(request: Request) {
       platform: selectedPlatform,
       approved: true,
     });
+    
+    registerGeneration(
+        generation.requestId,
+        ownerId
+      );
 
     return Response.json(
       {
