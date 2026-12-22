@@ -29,7 +29,9 @@ function validateMediaUrl(value: string): void {
       throw new Error();
     }
   } catch {
-    throw new Error("A valid HTTPS media URL is required.");
+    throw new Error(
+      "A valid HTTPS media URL is required."
+    );
   }
 }
 
@@ -65,6 +67,13 @@ export function buildFalGenerationRequest(
     return {
       conversation: conversationId,
 
+      // Request review before generation
+      fal: {
+        generation_settings_overrides: {
+          reviewBeforeGenerating: true,
+        },
+      },
+
       input: [
         {
           role: "user",
@@ -97,6 +106,13 @@ export function buildFalGenerationRequest(
 
     return {
       conversation: conversationId,
+
+      // Request review before generation
+      fal: {
+        generation_settings_overrides: {
+          reviewBeforeGenerating: true,
+        },
+      },
 
       input: [
         {
