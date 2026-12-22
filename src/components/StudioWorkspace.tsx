@@ -5,6 +5,7 @@ import {
   useState,
   type ChangeEvent,
 } from "react";
+import { sampleProject } from "./studio/sample";
 import VideoChatPanel from "./VideoChatPanel";
 import ProductUpload from "./ProductUpload";
 import StudioCanvas from "./StudioCanvas";
@@ -37,6 +38,8 @@ export default function StudioWorkspace() {
     clearProject,
   } = useProject();
 
+  const videoDialog = useRef<HTMLDialogElement>(null);
+  const [preset,setPreset]=useState("");
   const [error, setError] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] =
     useState(() =>
@@ -72,14 +75,17 @@ export default function StudioWorkspace() {
   }
 
   function handleNewProject() {
-    if (!selectedFile) return;
+    if (!selectedFile) {
+      document.querySelector<HTMLInputElement>('[accept^="image/jpeg"]')?.click();
+      return;
+    }
 
     if (
       window.confirm(
         "Start a new project? Unsaved changes will be lost."
       )
     ) {
-      clearProject();
+      handleRemove();
     }
   }
 
@@ -113,6 +119,7 @@ export default function StudioWorkspace() {
   }
 
   function handleRemove() {
+    setMobileMode("studio");
     clearProject();
     setError("");
   }
@@ -127,9 +134,9 @@ export default function StudioWorkspace() {
     return (
       <dialog
         ref={historyDialogRef}
-        onClose={() => setIsHistoryOpen(false)}
+        onClose={() => {setIsHistoryOpen(false);setMobileMode("studio")}}
         aria-labelledby="projects-title"
-        className="m-auto max-h-[88dvh] w-[94%] max-w-5xl overflow-hidden rounded-3xl border border-border bg-surface p-0 text-foreground shadow-2xl backdrop:bg-black/70"
+        className="m-auto max-h-[88dvh] w-[94%] max-w-[1440px] overflow-hidden rounded-3xl border border-border bg-surface p-0 text-foreground shadow-2xl backdrop:bg-black/70"
       >
         <div className="flex max-h-[88dvh] flex-col">
           <div className="flex items-start justify-between border-b border-border px-5 py-5 sm:px-6">
@@ -162,8 +169,9 @@ export default function StudioWorkspace() {
   }
 
   return (
-    <div className="flex h-dvh min-h-0 overflow-hidden bg-background">
+    <div className="workspace flex h-dvh min-h-0 overflow-hidden bg-background">
       <AppSidebar
+        key={String(isHistoryOpen)+projectTitle}
         collapsed={sidebarCollapsed}
         onToggle={toggleSidebar}
         onNewProject={handleNewProject}
@@ -176,29 +184,16 @@ export default function StudioWorkspace() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <StudioHeader
-          title={projectTitle}
+          title={selectedFile ? projectTitle : ""}
           onOpenProjects={openHistory}
         />
 
         {!selectedFile || !previewUrl ? (
-          <main className="soft-scrollbar flex flex-1 overflow-y-auto">
-            <section className="mx-auto flex w-full max-w-5xl flex-col items-center justify-center px-5 py-10 sm:px-8 lg:py-14">
-              <div className="mb-8 text-center">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-                  AI creative studio
-                </p>
-                <h1 className="text-[clamp(2.25rem,5vw,4rem)] font-semibold leading-[1.05] tracking-[-0.04em]">
-                  Create your next{" "}
-                  <span className="primary-gradient bg-clip-text text-transparent">
-                    product ad.
-                  </span>
-                </h1>
-                <p className="mx-auto mt-4 max-w-xl text-base text-muted sm:text-lg">
-                  Upload a product photo and describe the creative you want.
-                </p>
-              </div>
-
-              <div className="grid w-full max-w-4xl gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(250px,0.35fr)]">
+          <main className="start-screen soft-scrollbar">
+            <section>
+              <h1 className="hidden sm:block">Create your next <span>product ad.</span></h1>
+              <h1 className="sm:hidden">Start a project</h1>
+              <p>Upload a product photo and describe your idea.</p>
                 <ProductUpload
                   selectedFile={selectedFile}
                   previewUrl={previewUrl}
@@ -208,13 +203,27 @@ export default function StudioWorkspace() {
                   onUrlImport={handleProductSelection}
                   onRemove={handleRemove}
                 />
+              <div className="preset-row">
+                {["Premium studio","Instagram campaign","Minimal listing"].map((item,i)=>
+                  <button key={item} aria-pressed={preset===item} onClick={()=>setPreset(preset===item?"":item)}>
+                    <Icon name={i===0?"sparkles":i===1?"image":"grid"}/>{item}
+                  </button>)}
+              </div>
+              <div className="mt-6 flex flex-wrap justify-center gap-5">
+                <button onClick={async()=>{
+                  try{openProject(await sampleProject())}catch{setError("Unable to load the sample photos.")}
+                }}>Explore sample project →</button>
+                <button className="text-muted" onClick={()=>videoDialog.current?.showModal()}>Upload video</button>
+              </div>
+              <dialog ref={videoDialog} aria-label="Upload video" className="m-auto w-[92%] max-w-lg rounded-2xl bg-sidebar p-4 text-foreground backdrop:bg-black/70">
+                <form method="dialog" className="mb-2 text-right"><button aria-label="Close video upload">×</button></form>
                 <VideoUpload
                   onVideoSelect={(file) => {
                     setError("");
                     selectProduct(file);
                   }}
                 />
-              </div>
+              </dialog>
             </section>
           </main>
         ) : selectedFile.type.startsWith("video/") ? (
@@ -230,7 +239,7 @@ export default function StudioWorkspace() {
           </main>
         ) : (
           <PreviewProvider key={previewUrl}>
-            <main className="grid min-h-0 flex-1 grid-cols-1 pb-16 lg:pb-0 lg:grid-cols-[minmax(0,1.8fr)_minmax(340px,400px)]">
+            <main className="image-editor grid min-h-0 flex-1 grid-cols-1 pb-16 lg:pb-0 lg:grid-cols-[minmax(0,1.8fr)_minmax(340px,400px)]">
               <div
                 className={`soft-scrollbar min-h-0 min-w-0 overflow-y-auto ${
                   mobileMode === "studio"
@@ -253,6 +262,7 @@ export default function StudioWorkspace() {
                 } lg:block`}
               >
                 <ChatPanel
+                  initialPrompt={activeProject ? "" : preset ? "Create a "+preset+" for this product." : ""}
                   key={previewUrl}
                   selectedFile={selectedFile}
                 />
@@ -262,7 +272,7 @@ export default function StudioWorkspace() {
         )}
       </div>
 
-      {selectedFile && previewUrl && (
+      {!selectedFile?.type.startsWith("video/") && (
         <nav
           aria-label="Mobile workspace"
           className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-3 border-t border-border bg-sidebar px-2 pb-[env(safe-area-inset-bottom)] lg:hidden"
@@ -280,6 +290,7 @@ export default function StudioWorkspace() {
                   openHistory();
                   return;
                 }
+                if(!selectedFile && mode==="chat"){document.querySelector<HTMLInputElement>('[accept^="image/jpeg"]')?.click();return;}
                 setMobileMode(mode);
               }}
               className={`flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium transition ${

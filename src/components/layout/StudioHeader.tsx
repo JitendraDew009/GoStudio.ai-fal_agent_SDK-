@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import Appearance from "./Appearance";
+import Wordmark from "../ui/Wordmark";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/ui/Icon";
 
@@ -14,20 +16,11 @@ export default function StudioHeader({
   onOpenProjects,
 }: StudioHeaderProps) {
   const router = useRouter();
-  const [theme, setTheme] =
-    useState<"dark" | "light">(() =>
-      typeof document !== "undefined" &&
-      document.documentElement.dataset.theme === "light"
-        ? "light"
-        : "dark"
-    );
-
-  function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem("product-studio-theme", next);
-  }
+  const [initials,setInitials]=useState("JD");
+  useEffect(()=>{
+    const name=localStorage.getItem("studio-name");
+    if(name) setInitials(name.split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase());
+  },[]);
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -46,33 +39,23 @@ export default function StudioHeader({
         >
           <Icon name="menu" size={20} />
         </button>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold sm:text-[15px]">
+        {!title ? <div className="text-lg lg:hidden"><Wordmark/></div> : <div className="min-w-0">
+          <p className="truncate text-sm font-semibold sm:text-xl">
             {title}
           </p>
-          <p className="mt-0.5 hidden text-[11px] text-success sm:block">
-            Saved locally
-          </p>
-        </div>
+        </div>}
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2">
-        <button
-          type="button"
-          onClick={toggleTheme}
-          className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface text-muted transition hover:border-primary/40 hover:text-foreground"
-          aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-        >
-          <Icon name={theme === "dark" ? "sun" : "moon"} size={18} />
-        </button>
+        <Appearance/>
         <button
           type="button"
           onClick={logout}
           className="flex h-10 items-center gap-2 rounded-xl px-2 text-muted transition hover:bg-surface-hover hover:text-foreground sm:px-3"
           aria-label="Logout"
         >
-          <span className="brand-mark flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-background">
-            JD
+          <span className="bg-indigo-600 text-white flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold">
+            {initials}
           </span>
           <Icon name="logout" size={16} className="hidden sm:block" />
         </button>

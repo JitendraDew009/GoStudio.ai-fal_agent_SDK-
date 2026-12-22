@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Wordmark from "../ui/Wordmark";
 import Icon from "@/components/ui/Icon";
 import {
   getAllConversations,
@@ -35,19 +36,12 @@ export default function AppSidebar({
 
   return (
     <aside
-      className={`relative hidden shrink-0 border-r border-border bg-sidebar lg:flex lg:flex-col ${
-        collapsed ? "w-[72px]" : "w-[232px]"
+      className={`studio-sidebar overflow-y-auto relative hidden shrink-0 border-r border-border bg-sidebar lg:flex lg:flex-col ${
+        collapsed ? "w-[72px]" : "w-[19vw] min-w-[224px]"
       } transition-[width] duration-200`}
     >
-      <div className="flex h-16 items-center gap-3 px-4">
-        <div className="brand-mark flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-background">
-          <Icon name="sparkles" size={19} />
-        </div>
-        {!collapsed && (
-          <span className="truncate text-[17px] font-semibold tracking-tight">
-            Product Studio
-          </span>
-        )}
+      <div className="flex h-20 shrink-0 justify-center items-center gap-3 px-4 text-[clamp(18px,1.5vw,26px)]">
+        {collapsed ? <Icon name="sparkles" className="text-primary"/> : <Wordmark/>}
       </div>
 
       <div className="px-3 pt-4">
@@ -63,7 +57,7 @@ export default function AppSidebar({
       </div>
 
       <nav className="mt-5 space-y-1 px-3" aria-label="Primary navigation">
-        <button type="button" className={`${navItem} bg-primary/10 text-primary`} title={collapsed ? "Studio" : undefined}>
+        <button type="button" onClick={()=>document.querySelector<HTMLInputElement>('[accept^="image/jpeg"]')?.click()} className={`${navItem} bg-primary/10 text-primary`} title={collapsed ? "Studio" : undefined}>
           <Icon name="studio" size={18} />
           {!collapsed && "Studio"}
         </button>
@@ -72,7 +66,7 @@ export default function AppSidebar({
           {!collapsed && "Projects"}
         </button>
         <button type="button" onClick={onOpenProjects} className={`${navItem} text-muted hover:bg-surface-hover hover:text-foreground`} title={collapsed ? "Library" : undefined}>
-          <Icon name="library" size={18} />
+          <Icon name="image" size={18} />
           {!collapsed && "Library"}
         </button>
       </nav>

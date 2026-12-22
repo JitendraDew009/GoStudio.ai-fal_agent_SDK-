@@ -12,6 +12,7 @@ import ClarificationPanel from "./ClarificationPanel";
 import Icon from "./ui/Icon";
 
 type ChatPanelProps = {
+  initialPrompt:string;
   selectedFile: File;
 };
 
@@ -40,12 +41,12 @@ const suggestions = [
 ];
 
 export default function ChatPanel({
-  selectedFile,
+  selectedFile, initialPrompt,
 }: ChatPanelProps) {
   const { activeProject } = useProject();
 
   // Chat states
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(initialPrompt);
 
   const [messages, setMessages] = useState<
     ConversationMessage[]

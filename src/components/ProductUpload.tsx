@@ -33,6 +33,7 @@ export default function ProductUpload({
   onRemove,
   onFileSelect,
 }: ProductUploadProps) {
+  const dialog=useRef<HTMLDialogElement>(null);
   const [imageUrl, setImageUrl] = useState("");
 
   const [isImporting, setIsImporting] =
@@ -76,6 +77,7 @@ export default function ProductUpload({
 
       setImageUrl("");
 
+      dialog.current?.close();
       onUrlImport(file);
     } catch (err) {
       if (controller.signal.aborted) {
@@ -119,7 +121,7 @@ export default function ProductUpload({
           onFileSelect?.(file);
         }
       }}
-      className={`w-full rounded-[24px] border border-dashed p-5 text-center transition sm:p-7 ${
+      className={`drop-zone w-full rounded-[24px] border border-dashed p-5 text-center transition sm:p-7 ${
         isDragging
           ? "border-primary bg-primary/5"
           : "border-border bg-surface"
@@ -145,29 +147,16 @@ export default function ProductUpload({
         </>
       ) : (
         <>
-          {/* Upload icon */}
-          <div
-            aria-hidden="true"
-            className="primary-gradient mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl text-[#07120f]"
-          >
-            <Icon name="upload" size={25} />
-          </div>
-
-          <h2 className="text-xl font-semibold">
-            Add a product photo
-          </h2>
-
-          <p className="mt-2 text-sm text-muted">
-            Upload a product photo or import one
-            from a direct image URL.
-          </p>
+          <div aria-hidden="true" className="photo-stack"><span/><span/></div>
+          <Icon name="upload" size={36} className="mx-auto"/>
+          <h2 className="mt-2 text-lg font-semibold lg:text-2xl">Drop a product photo here</h2>
         </>
       )}
 
       {/* Local file upload */}
       <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
         <label
-          className={`flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-4 ${
+          className={`flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-10 text-lg font-semibold text-[#07120f] transition focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-4 ${
             isImporting
               ? "cursor-not-allowed opacity-50"
               : "cursor-pointer hover:opacity-90"
@@ -202,17 +191,9 @@ export default function ProductUpload({
         )}
       </div>
 
-      {/* Divider */}
-      <div className="my-6 flex items-center gap-4">
-        <div className="h-px flex-1 bg-border" />
-
-        <span className="text-xs font-medium tracking-widest text-muted">
-          OR
-        </span>
-
-        <div className="h-px flex-1 bg-border" />
-      </div>
-
+      <button type="button" className="mx-auto mt-4 flex items-center gap-2 underline underline-offset-4" onClick={()=>dialog.current?.showModal()}><Icon name="link"/>Import from URL</button>
+      <dialog ref={dialog} aria-label="Import image" className="m-auto w-[94%] max-w-lg rounded-2xl border border-border bg-sidebar p-6 text-foreground backdrop:bg-black/70">
+        <div className="mb-5 flex items-center justify-between text-xl font-semibold">Import image<button type="button" aria-label="Close import" onClick={()=>{controllerRef.current?.abort();dialog.current?.close()}}>×</button></div>
       {/* URL input */}
       <form
         onSubmit={(event) => {
@@ -260,8 +241,10 @@ export default function ProductUpload({
         </p>
       </form>
 
+      {urlError && <p role="alert" className="mt-3 text-danger">{urlError}</p>}
+      </dialog>
       {/* Upload guidelines */}
-      <p className="mt-6 text-xs text-muted">
+      <p className="mt-4 text-sm text-muted">
         JPG, PNG or WebP · Max 4 MB
       </p>
 
@@ -278,12 +261,12 @@ export default function ProductUpload({
       )}
 
       {/* Error handling */}
-      {(urlError || error) && (
+      {error && (
         <div
           role="alert"
           className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-600"
         >
-          {urlError || error}
+          {error}
         </div>
       )}
     </div>
