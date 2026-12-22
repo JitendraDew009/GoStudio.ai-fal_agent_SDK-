@@ -371,6 +371,29 @@ export default function HistoryPanel() {
           </details>
         )}
 
+        {conversation.generatedMedia?.length > 0 && (
+          <div className="rounded-2xl border border-border bg-background p-5">
+            <h4 className="text-sm font-semibold">
+              Generated versions
+            </h4>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {conversation.generatedMedia.map(
+                (media, index) => (
+                  <span
+                    key={media.id}
+                    className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-muted"
+                  >
+                    V{index + 1} ·{" "}
+                    {media.provider === "fal"
+                      ? "fal AI"
+                      : "Mock"}
+                  </span>
+                )
+              )}
+            </div>
+          </div>
+        )}
+
       </div>
     );
   }

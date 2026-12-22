@@ -69,9 +69,17 @@ The included demo authentication is suitable for an assignment demo, not enterpr
 ## Verification
 
 ```powershell
+npm.cmd test
 npx.cmd tsc --noEmit
 npm.cmd run lint
 npm.cmd run build
 ```
 
 No live fal generation request is made by these commands.
+
+## Documentation
+
+- Architecture: `docs/ARCHITECTURE.md`
+- Testing: `docs/TESTING.md`
+- Demo walkthrough: `docs/DEMO_SCRIPT.md`
+- Submission checklist: `docs/SUBMISSION_CHECKLIST.md`

@@ -28,14 +28,15 @@ Working toward a complete, safe Product Studio implementation.
 - Terminal generation status handling
 - Offline prompt, model-policy and operation-ID tests
 - Selected generated version persistence and restoration
+- Project history search and provider metadata
+- Demo and architecture documentation
+- Offline prompt, model-policy and operation-ID tests
+- Selected generated version persistence and restoration
 
 ## In progress
 
 - Production-safe persistent operation storage
-- Automated tests
-- Submission documentation
-- Conversational refinement UX
-- Search and provider metadata in project history
+- Saved replay activation awaiting authorization
 
 ## Production safeguards
 
