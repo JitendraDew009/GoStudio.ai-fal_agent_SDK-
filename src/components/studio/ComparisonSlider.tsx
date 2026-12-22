@@ -7,12 +7,14 @@ type ComparisonSliderProps = {
   originalUrl: string;
   generatedUrl: string;
   generatedLabel: string;
+  zoom: number;
 };
 
 export default function ComparisonSlider({
   originalUrl,
   generatedUrl,
   generatedLabel,
+  zoom,
 }: ComparisonSliderProps) {
   const [position, setPosition] = useState(50);
 
@@ -24,7 +26,8 @@ export default function ComparisonSlider({
           alt="Original product"
           fill
           unoptimized
-          className="object-contain"
+          style={{ transform: "scale(" + zoom + ")" }}
+          className="object-contain transition-transform duration-200"
         />
       </div>
 
@@ -39,7 +42,8 @@ export default function ComparisonSlider({
           alt={generatedLabel}
           fill
           unoptimized
-          className="object-contain"
+          style={{ transform: "scale(" + zoom + ")" }}
+          className="object-contain transition-transform duration-200"
         />
       </div>
 

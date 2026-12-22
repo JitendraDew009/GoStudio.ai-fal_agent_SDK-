@@ -224,8 +224,50 @@
   gap: 0;
   padding: 2px;
 }
-.zoom-controls button {
-  min-width: 40px;
+.pane-zoom {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  padding: 2px;
+  border: 1px solid #ffffff38;
+  border-radius: 12px;
+  color: white;
+  background: #090d14ce;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 3px 10px #0002;
+}
+.zoom-controls button,
+.pane-zoom button {
+  height: 36px;
+  min-width: 36px;
+  border-radius: 9px;
+  font-size: 19px;
+  line-height: 1;
+}
+.pane-zoom button:nth-child(2),
+.zoom-controls button:nth-child(2) {
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 44px;
+}
+.zoom-controls button:hover:enabled,
+.pane-zoom button:hover:enabled {
+  background: #8996aa38;
+}
+.zoom-controls button:disabled,
+.pane-zoom button:disabled {
+  opacity: 0.4;
+}
+@media (max-width: 600px) {
+  .pane-zoom button {
+    min-width: 31px;
+    height: 32px;
+  }
+  .pane-zoom {
+    bottom: 6px;
+  }
 }
 .versions {
   display: flex;
@@ -551,10 +593,6 @@
   object-fit: contain;
   background: var(--surface);
 }
-.project-actions > button {
-  width: 48%;
-  margin-right: 2%;
-}
 @media (max-width: 900px) {
   .project-browser:has(.project-details) .project-grid {
     display: none;
@@ -644,9 +682,6 @@
 }
 .project-details button img {
   max-height: 12vh;
-}
-.project-actions > button {
-  padding: 12px 4px;
 }
 @media (max-width: 1023px) {
   .recent-projects {
@@ -742,7 +777,27 @@
   display: flex;
   flex-direction: column;
 }
+.project-actions > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  gap: 8px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.project-actions > button svg {
+  flex: none;
+}
+.project-actions > [role="alertdialog"] {
+  grid-column: 1/-1;
+}
 .project-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 146px), 1fr));
+  gap: 10px;
+  border-top: 1px solid var(--border);
   position: sticky;
   bottom: -22px;
   order: 1;

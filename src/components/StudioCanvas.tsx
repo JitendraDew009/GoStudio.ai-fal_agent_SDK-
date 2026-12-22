@@ -39,15 +39,73 @@ const views: {
   },
 ];
 
+type ZoomAction = "in" | "out" | "fit";
+function nextZoom(value: number, action: ZoomAction) {
+  if (action === "fit") return 1;
+  return Math.min(2, Math.max(0.75, value + (action === "in" ? 0.25 : -0.25)));
+}
+
+function ZoomControls({
+  value,
+  onChange,
+  target,
+  mixed = false,
+}: {
+  value: number;
+  onChange: (action: ZoomAction) => void;
+  target?: string;
+  mixed?: boolean;
+}) {
+  const suffix = target ? " · " + target : "";
+  return (
+    <div
+      role="group"
+      aria-label={(target ?? "Shared") + " zoom"}
+      className={
+        target
+          ? "pane-zoom"
+          : "zoom-controls mx-auto flex w-fit items-center gap-1 rounded-2xl border border-border bg-surface p-1 shadow-xl shadow-black/10"
+      }
+    >
+      <button
+        type="button"
+        aria-label={"Zoom out" + suffix}
+        disabled={!mixed && value <= 0.75}
+        onClick={() => onChange("out")}
+      >
+        −
+      </button>
+      <button
+        type="button"
+        title={target ? "Fit " + target : "Reset zoom"}
+        aria-label={"Fit image" + suffix}
+        onClick={() => onChange("fit")}
+      >
+        {mixed ? "Fit" : Math.round(value * 100) + "%"}
+      </button>
+      <button
+        type="button"
+        aria-label={"Zoom in" + suffix}
+        disabled={!mixed && value >= 2}
+        onClick={() => onChange("in")}
+      >
+        +
+      </button>
+    </div>
+  );
+}
+
 // Reusable image preview
 function ImagePreview({
   src,
   label,
   zoom = 1,
+  onZoom,
 }: {
   src: string;
   label: string;
   zoom?: number;
+  onZoom?: (action: ZoomAction) => void;
 }) {
   return (
     <div className="studio-canvas-grid relative min-h-64 min-w-0 flex-1 overflow-hidden rounded-[20px] border border-border">
@@ -67,6 +125,7 @@ function ImagePreview({
       <span className="absolute top-4 left-4 rounded-lg border border-border bg-surface/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
         {label}
       </span>
+      {onZoom && <ZoomControls target={label} value={zoom} onChange={onZoom} />}
     </div>
   );
 }
@@ -105,6 +164,12 @@ function CanvasContent({
 
   const [slider, setSlider] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [separate, setSeparate] = useState<{
+    original: number;
+    generated: number;
+  } | null>(null);
+  const originalZoom = separate?.original ?? zoom;
+  const generatedZoom = separate?.generated ?? zoom;
   const canvasRef = useRef<HTMLElement>(null);
 
   // Get locally available images
@@ -127,6 +192,29 @@ function CanvasContent({
 
   const activeView: CanvasView = hasGeneratedImage ? view : "original";
 
+  const sideBySide = activeView === "compare" && !slider;
+  function updateShared(action: ZoomAction) {
+    if (sideBySide && separate && action !== "fit") {
+      const original = nextZoom(originalZoom, action);
+      const generated = nextZoom(generatedZoom, action);
+      if (original !== generated) {
+        setSeparate({ original, generated });
+        return;
+      }
+      setZoom(original);
+    } else {
+      setZoom(nextZoom(zoom, action));
+    }
+    setSeparate(null);
+  }
+  function updatePane(pane: "original" | "generated", action: ZoomAction) {
+    const values = { original: originalZoom, generated: generatedZoom };
+    values[pane] = nextZoom(values[pane], action);
+    if (values.original === values.generated) {
+      setSeparate(null);
+      setZoom(values.original);
+    } else setSeparate(values);
+  }
   const selectedMedia = images.find((item) => item.id === selectedId);
 
   const isMock = selectedMedia?.provider === "mock";
@@ -241,16 +329,23 @@ function CanvasContent({
                   originalUrl={previewUrl}
                   generatedUrl={currentImageUrl}
                   generatedLabel={imageLabel}
+                  zoom={zoom}
                 />
               </div>
             ) : (
               <div className="grid min-h-0 flex-1 grid-cols-2 gap-2">
-                <ImagePreview src={previewUrl} label="Original" zoom={zoom} />
+                <ImagePreview
+                  src={previewUrl}
+                  label="Original"
+                  zoom={originalZoom}
+                  onZoom={(action) => updatePane("original", action)}
+                />
 
                 <ImagePreview
                   src={currentImageUrl}
                   label={imageLabel}
-                  zoom={zoom}
+                  zoom={generatedZoom}
+                  onZoom={(action) => updatePane("generated", action)}
                 />
               </div>
             )}
@@ -265,33 +360,12 @@ function CanvasContent({
       </div>
 
       {/* Floating canvas controls */}
-      {status !== "generating" && !(slider && activeView === "compare") && (
-        <div className="zoom-controls mx-auto flex w-fit items-center gap-1 rounded-2xl border border-border bg-surface p-1 shadow-xl shadow-black/10">
-          <button
-            type="button"
-            onClick={() => setZoom((current) => Math.max(0.75, current - 0.25))}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-muted transition hover:bg-surface-hover hover:text-foreground"
-            aria-label="Zoom out"
-          >
-            −
-          </button>
-          <button
-            type="button"
-            onClick={() => setZoom(1)}
-            className="h-10 min-w-16 rounded-xl px-2 text-xs font-semibold text-muted transition hover:bg-surface-hover hover:text-foreground"
-            aria-label="Fit image"
-          >
-            {Math.round(zoom * 100)}%
-          </button>
-          <button
-            type="button"
-            onClick={() => setZoom((current) => Math.min(2, current + 0.25))}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-muted transition hover:bg-surface-hover hover:text-foreground"
-            aria-label="Zoom in"
-          >
-            +
-          </button>
-        </div>
+      {status !== "generating" && (
+        <ZoomControls
+          value={zoom}
+          mixed={sideBySide && originalZoom !== generatedZoom}
+          onChange={updateShared}
+        />
       )}
 
       {/* Mock preview notice */}
