@@ -21,6 +21,7 @@ import {
 import { uploadProductImage } from "@/lib/falStorage";
 
 import type { Platform } from "@/types/creative";
+import { requireDemoAuth } from "@/lib/demoAuth";
 
 const allowedImageTypes = [
   "image/jpeg",
@@ -43,6 +44,12 @@ const MAX_FILE_SIZE = 4_000_000;
 const MAX_PROMPT_LENGTH = 10000;
 
 export async function POST(request: Request) {
+  if (!(await requireDemoAuth())) {
+    return Response.json(
+      { error: "Authentication required." },
+      { status: 401 }
+    );
+  }
   let formData: FormData;
 
   try {

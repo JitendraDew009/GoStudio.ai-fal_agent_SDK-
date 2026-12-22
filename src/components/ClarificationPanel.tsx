@@ -310,6 +310,7 @@ const effectiveGenerationPrompt =
               key={effectiveGenerationPrompt}
               generationPrompt={effectiveGenerationPrompt}
               selectedFile={selectedFile}
+              platform={brief.platform}
             />
 
 

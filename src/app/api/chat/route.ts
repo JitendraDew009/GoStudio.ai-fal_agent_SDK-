@@ -5,6 +5,7 @@ import { buildGenerationPrompt } from "@/lib/promptBuilder";
 import { getFalAgent } from "@/lib/falClient";
 import { createFalConversation } from "@/lib/falConversation";
 import { uploadProductImage } from "@/lib/falStorage";
+import { requireDemoAuth } from "@/lib/demoAuth";
 
 const platforms: Platform[] = ["Instagram", "Website", "Marketplace"];
 
@@ -15,6 +16,12 @@ const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 const maxSize = 4_000_000;
 
 export async function POST(request: Request) {
+  if (!(await requireDemoAuth())) {
+    return Response.json(
+      { error: "Authentication required." },
+      { status: 401 }
+    );
+  }
   let formData: FormData;
 
   // Read form data
@@ -81,10 +88,27 @@ export async function POST(request: Request) {
     // Mock mode
     if (!isLiveMode) {
       const isFollowUp = formData.get("isFollowUp") === "true";
+      const lowerMessage = trimmedMessage.toLowerCase();
 
       let assistantMessage: string;
 
-      if (isFollowUp) {
+      if (
+        lowerMessage.includes("instagram") ||
+        lowerMessage.includes("website") ||
+        lowerMessage.includes("marketplace")
+      ) {
+        assistantMessage =
+          "Your target platform is noted. " +
+          "Choose a Premium, Minimal or Lifestyle visual style before confirming the brief.";
+      } else if (
+        lowerMessage.includes("premium") ||
+        lowerMessage.includes("minimal") ||
+        lowerMessage.includes("lifestyle")
+      ) {
+        assistantMessage =
+          "Your visual style is noted. " +
+          "Confirm your creative brief, then review the instructions before approval.";
+      } else if (isFollowUp) {
         assistantMessage =
           `I've added your refinement: "${trimmedMessage}"\n\n` +
           "Review the updated creative instructions before approving your next preview.";

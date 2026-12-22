@@ -273,7 +273,7 @@ function CanvasContent({
             </h3>
 
             <p className="mt-2 text-sm text-muted">
-              Simulating the generation workflow...
+              AI generation or mock preview is in progress.
             </p>
           </div>
 

@@ -19,13 +19,19 @@ Working toward a complete, safe Product Studio implementation.
 - IndexedDB project persistence
 - Project history and deletion
 - Original/generated canvas comparison and version history
+- Demo authentication routes and logout
+- Route-level authentication checks for creative and generation APIs
+- Login attempt throttling
+- Live/mock action separation and operation resume safeguards
+- Saved perfume replay assets detected but not copied or exposed
 
 ## In progress
 
-- Demo authentication
 - Production-safe persistent operation storage
 - Automated tests
 - Submission documentation
+- Conversational refinement UX
+- Search and provider metadata in project history
 
 ## Production safeguards
 

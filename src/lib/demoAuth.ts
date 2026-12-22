@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { cookies } from "next/headers";
 
 export const AUTH_COOKIE = "product-studio-auth";
 export const AUTH_DURATION_SECONDS = 8 * 60 * 60;
@@ -86,4 +87,20 @@ export function verifyAuthCookieValue(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+export async function requireDemoAuth(): Promise<boolean> {
+  const authConfigured =
+    Boolean(process.env.DEMO_AUTH_ID) &&
+    Boolean(process.env.DEMO_AUTH_PASSWORD) &&
+    Boolean(process.env.DEMO_AUTH_SESSION_SECRET);
+
+  if (!authConfigured) {
+    return process.env.NODE_ENV === "development";
+  }
+
+  const cookieStore = await cookies();
+  const value = cookieStore.get(AUTH_COOKIE)?.value;
+
+  return Boolean(value && verifyAuthCookieValue(value));
 }

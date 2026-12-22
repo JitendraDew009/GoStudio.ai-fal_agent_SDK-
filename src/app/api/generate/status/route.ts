@@ -10,6 +10,7 @@ import {
 import {
   getGenerationProvider,
 } from "@/lib/generationTracker";
+import { requireDemoAuth } from "@/lib/demoAuth";
 
 type FalImageResult = {
   images?: {
@@ -25,6 +26,12 @@ const headers = {
 };
 
 export async function GET(request: Request) {
+  if (!(await requireDemoAuth())) {
+    return Response.json(
+      { error: "Authentication required." },
+      { status: 401, headers }
+    );
+  }
   // Production access remains disabled until
   // persistent authentication is implemented
   if (process.env.NODE_ENV !== "development") {

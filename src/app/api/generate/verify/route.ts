@@ -5,8 +5,15 @@ import {
 import {
   canAccessGeneration,
 } from "@/lib/generationTracker";
+import { requireDemoAuth } from "@/lib/demoAuth";
 
 export async function GET(request: Request) {
+  if (!(await requireDemoAuth())) {
+    return Response.json(
+      { error: "Authentication required." },
+      { status: 401 }
+    );
+  }
   // Development-only verification
   if (process.env.NODE_ENV !== "development") {
     return Response.json(
