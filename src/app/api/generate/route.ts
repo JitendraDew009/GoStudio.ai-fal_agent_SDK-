@@ -256,10 +256,11 @@ export async function POST(request: Request) {
       platform: selectedPlatform,
       approved: true,
     });
-    
+
     registerGeneration(
         generation.requestId,
-        ownerId
+        ownerId,
+        "fal"
       );
 
     return Response.json(

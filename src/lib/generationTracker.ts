@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 
+// Generation tracking information
 type TrackedGeneration = {
   requestId: string;
   ownerId: string;
+  provider: "mock" | "fal";
   createdAt: number;
   expiresAt: number;
 };
@@ -12,6 +14,7 @@ const GENERATION_TTL = 60 * 60 * 1000;
 
 const MAX_TRACKED_GENERATIONS = 100;
 
+// Preserve tracking during development hot reloads
 const globalTracker = globalThis as typeof globalThis & {
   productStudioGenerations?: Map<
     string,
@@ -19,7 +22,6 @@ const globalTracker = globalThis as typeof globalThis & {
   >;
 };
 
-// Preserve tracking across development hot reloads
 const generations =
   globalTracker.productStudioGenerations ??
   new Map<string, TrackedGeneration>();
@@ -45,7 +47,8 @@ export function createGenerationOwner(): string {
 // Register a submitted generation
 export function registerGeneration(
   requestId: string,
-  ownerId: string
+  ownerId: string,
+  provider: "mock" | "fal" = "mock"
 ): void {
   if (!requestId.trim() || !ownerId.trim()) {
     throw new Error(
@@ -77,6 +80,7 @@ export function registerGeneration(
   generations.set(requestId, {
     requestId,
     ownerId,
+    provider,
     createdAt: now,
     expiresAt: now + GENERATION_TTL,
   });
@@ -103,4 +107,23 @@ export function getTrackedGenerationCount(): number {
   cleanExpiredGenerations();
 
   return generations.size;
+}
+
+// Retrieve an authorized generation provider
+export function getGenerationProvider(
+  requestId: string,
+  ownerId: string
+): "mock" | "fal" | null {
+  cleanExpiredGenerations();
+
+  const generation = generations.get(requestId);
+
+  if (
+    !generation ||
+    generation.ownerId !== ownerId
+  ) {
+    return null;
+  }
+
+  return generation.provider;
 }

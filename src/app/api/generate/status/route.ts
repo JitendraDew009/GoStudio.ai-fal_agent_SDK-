@@ -3,6 +3,14 @@ import {
   getImageEditResult,
 } from "@/lib/falImageExecution";
 
+import {
+  getGenerationSession,
+} from "@/lib/generationSession";
+
+import {
+  getGenerationProvider,
+} from "@/lib/generationTracker";
+
 type FalImageResult = {
   images?: {
     url?: string;
@@ -12,12 +20,17 @@ type FalImageResult = {
   }[];
 };
 
+const headers = {
+  "Cache-Control": "private, no-store",
+};
+
 export async function GET(request: Request) {
-  // Disable public access during development
+  // Production access remains disabled until
+  // persistent authentication is implemented
   if (process.env.NODE_ENV !== "development") {
     return Response.json(
       { error: "Status access is unavailable." },
-      { status: 403 }
+      { status: 403, headers }
     );
   }
 
@@ -27,62 +40,86 @@ export async function GET(request: Request) {
     .get("requestId")
     ?.trim();
 
-  // Validate request ID
-  if (!requestId) {
+  if (!requestId || requestId.length > 200) {
     return Response.json(
-      { error: "Request ID is required." },
-      { status: 400 }
+      { error: "Invalid request ID." },
+      { status: 400, headers }
     );
   }
 
-  // Restrict access to the known test generation
-  const allowedRequestId =
-    process.env.FAL_TEST_REQUEST_ID;
+  // Verify browser session
+  const ownerId = await getGenerationSession();
 
-  if (
-    !allowedRequestId ||
-    requestId !== allowedRequestId
-  ) {
+  if (!ownerId) {
+    return Response.json(
+      { error: "Session required." },
+      { status: 403, headers }
+    );
+  }
+
+  // Verify request ownership
+  const provider = getGenerationProvider(
+    requestId,
+    ownerId
+  );
+
+  if (!provider) {
     return Response.json(
       { error: "Request access denied." },
-      { status: 403 }
+      { status: 403, headers }
     );
   }
 
-  const headers = {
-    "Cache-Control": "no-store",
-  };
+  // Mock requests never call fal
+  if (provider === "mock") {
+    return Response.json(
+      {
+        success: true,
+        requestId,
+        status: "ready",
+        provider: "local",
+        mock: true,
+        message: "Mock request validated successfully.",
+        generatedMedia: [],
+      },
+      { headers }
+    );
+  }
 
   try {
-    const status = await getImageEditStatus(requestId);
+    // Retrieve existing fal request
+    const status = await getImageEditStatus(
+      requestId
+    );
 
-    // Queued request
     if (status.status === "IN_QUEUE") {
       return Response.json(
         {
           success: true,
           requestId,
           status: "queued",
+          provider: "fal",
+          mock: false,
           message: "Your advertisement is in the queue.",
         },
         { headers }
       );
     }
 
-    // Processing request
     if (status.status === "IN_PROGRESS") {
       return Response.json(
         {
           success: true,
           requestId,
           status: "generating",
+          provider: "fal",
+          mock: false,
           message: "Creating your advertisement...",
         },
         { headers }
       );
     }
 
-    // Completed request
     if (status.status === "COMPLETED") {
       const result = (
         await getImageEditResult(requestId)
@@ -104,7 +141,8 @@ export async function GET(request: Request) {
       if (
         imageUrl.protocol !== "https:" ||
         imageUrl.username ||
-        imageUrl.password
+        imageUrl.password ||
+        !imageUrl.hostname.endsWith(".fal.media")
       ) {
         return Response.json(
           {
@@ -142,9 +180,7 @@ export async function GET(request: Request) {
     }
 
     return Response.json(
-      {
-        error: "Unexpected generation status.",
-      },
+      { error: "Unexpected generation status." },
       { status: 502, headers }
     );
   } catch {
