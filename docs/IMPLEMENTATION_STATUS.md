@@ -29,6 +29,7 @@ Working toward a complete, safe Product Studio implementation.
 - Offline prompt, model-policy and operation-ID tests
 - Selected generated version persistence and restoration
 - Browser mock walkthrough completed at 390 px and 1366 px
+- Browser mock walkthrough verified at 768 px and 1440 px
 - Live button hidden when server generation capability is disabled
 - Temporary generation request loader removed
 - Project history search and provider metadata
