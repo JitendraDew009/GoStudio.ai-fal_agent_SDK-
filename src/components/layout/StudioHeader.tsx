@@ -2,9 +2,14 @@
 
 import Appearance from "./Appearance";
 import Wordmark from "../ui/Wordmark";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/ui/Icon";
+
+function subscribeProfile(listener: () => void) {
+  window.addEventListener("storage", listener);
+  return () => window.removeEventListener("storage", listener);
+}
 
 type StudioHeaderProps = {
   title: string;
@@ -16,11 +21,18 @@ export default function StudioHeader({
   onOpenProjects,
 }: StudioHeaderProps) {
   const router = useRouter();
-  const [initials,setInitials]=useState("JD");
-  useEffect(()=>{
-    const name=localStorage.getItem("studio-name");
-    if(name) setInitials(name.split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase());
-  },[]);
+  const name = useSyncExternalStore(
+    subscribeProfile,
+    () => localStorage.getItem("studio-name"),
+    () => null,
+  );
+  const initials =
+    name
+      ?.split(/\s+/)
+      .slice(0, 2)
+      .map((word) => word[0])
+      .join("")
+      .toUpperCase() || "JD";
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -39,15 +51,19 @@ export default function StudioHeader({
         >
           <Icon name="menu" size={20} />
         </button>
-        {!title ? <div className="text-lg lg:hidden"><Wordmark/></div> : <div className="min-w-0">
-          <p className="truncate text-sm font-semibold sm:text-xl">
-            {title}
-          </p>
-        </div>}
+        {!title ? (
+          <div className="text-lg lg:hidden">
+            <Wordmark />
+          </div>
+        ) : (
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold sm:text-xl">{title}</p>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2">
-        <Appearance/>
+        <Appearance />
         <button
           type="button"
           onClick={logout}

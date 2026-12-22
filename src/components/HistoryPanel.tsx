@@ -14,26 +14,29 @@ import type { Conversation } from "@/types/conversation";
 type HistoryProject = {
   conversation: Conversation;
   imageUrl: string;
+  versions: { id: string; url: string }[];
 };
 
-export default function HistoryPanel() {
+export default function HistoryPanel({library=false}:{library?:boolean}) {
   const { openProject, selectedFile } = useProject();
 
   // History states
   const [projects, setProjects] = useState<HistoryProject[]>([]);
 
-  const [selectedProject, setSelectedProject] =
-    useState<HistoryProject | null>(null);
+  const [selectedProject, setSelectedProject] = useState<HistoryProject | null>(
+    null,
+  );
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [sort, setSort] = useState("recent");
+  const [version, setVersion] = useState("");
   const [search, setSearch] = useState("");
 
   // Delete states
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
-  const [deleteConfirmationOpen, setDeleteConfirmationOpen] =
-    useState(false);
+  const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
 
   // Load saved projects from IndexedDB
   useEffect(() => {
@@ -47,27 +50,27 @@ export default function HistoryPanel() {
 
         if (cancelled) return;
 
-        const historyProjects = conversations.map(
-          (conversation) => {
-            const imageUrl = URL.createObjectURL(
-              conversation.productImage
-            );
+        const historyProjects = conversations.map((conversation) => {
+          const imageUrl = URL.createObjectURL(conversation.productImage);
 
-            objectUrls.push(imageUrl);
+          objectUrls.push(imageUrl);
 
-            return {
-              conversation,
-              imageUrl,
-            };
-          }
-        );
+          return {
+            conversation,
+            imageUrl,
+            versions: (conversation.generatedMedia ?? []).flatMap((media) => {
+              if (media.type !== "image" || !media.blob) return [];
+              const url = URL.createObjectURL(media.blob);
+              objectUrls.push(url);
+              return [{ id: media.id, url }];
+            }),
+          };
+        });
 
         setProjects(historyProjects);
       } catch {
         if (!cancelled) {
-          setError(
-            "Could not load saved projects. Please try again."
-          );
+          setError("Could not load saved projects. Please try again.");
         }
       } finally {
         if (!cancelled) {
@@ -101,17 +104,13 @@ export default function HistoryPanel() {
       await deleteConversation(projectId);
 
       setProjects((previous) =>
-        previous.filter(
-          (project) => project.conversation.id !== projectId
-        )
+        previous.filter((project) => project.conversation.id !== projectId),
       );
 
       setSelectedProject(null);
       setDeleteConfirmationOpen(false);
     } catch {
-      setDeleteError(
-        "Could not delete the project. Please try again."
-      );
+      setDeleteError("Could not delete the project. Please try again.");
     } finally {
       setIsDeleting(false);
     }
@@ -121,10 +120,7 @@ export default function HistoryPanel() {
   if (isLoading) {
     return (
       <div className="py-12 text-center">
-        <p
-          role="status"
-          className="text-sm text-muted"
-        >
+        <p role="status" className="text-sm text-muted">
           Loading saved projects...
         </p>
       </div>
@@ -135,10 +131,7 @@ export default function HistoryPanel() {
   if (error) {
     return (
       <div className="rounded-xl border border-red-200 bg-red-50 p-5">
-        <p
-          role="alert"
-          className="text-sm text-red-600"
-        >
+        <p role="alert" className="text-sm text-red-600">
           {error}
         </p>
       </div>
@@ -149,32 +142,39 @@ export default function HistoryPanel() {
   if (projects.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-border bg-background p-8 text-center">
-        <div
-          aria-hidden="true"
-          className="mb-4 text-3xl text-primary"
-        >
+        <div aria-hidden="true" className="mb-4 text-3xl text-primary">
           ◈
         </div>
 
-        <h3 className="text-lg font-semibold">
-          No saved projects yet
-        </h3>
+        <h3 className="text-lg font-semibold">No saved projects yet</h3>
 
         <p className="mt-2 text-sm leading-6 text-muted">
-          Save a project to revisit your conversations
-          and creative preferences here.
+          Save a project to revisit your conversations and creative preferences
+          here.
         </p>
       </div>
     );
   }
 
   // Selected project details
-  if (selectedProject) {
-    const { conversation, imageUrl } = selectedProject;
-
+  if(library) return <div className="project-grid">
+    {projects.flatMap(({conversation,imageUrl,versions})=>[
+      {url:imageUrl,id:"original"},...versions
+    ].map(({id,url},index)=>{
+      const media=conversation.generatedMedia?.find(item=>item.id===id);
+      const title=conversation.title+" · "+(index?"V"+index:"Original");
+      return <div key={conversation.id+id} className="overflow-hidden rounded-2xl border border-border bg-surface">
+        {!index && conversation.productImage.type.startsWith("video/") ? <video controls src={url} className="h-52 w-full"/>:<Image src={url} alt={title} unoptimized width={320} height={240} className="h-52 w-full object-contain"/>}
+        <a href={url} className="block truncate border-t border-border p-4 text-primary" title={title} download={index?media?.fileName||"version-"+index+"."+(media?.blob?.type.split("/")[1]||"png"):conversation.productImage.name}>↓ {title}</a>
+      </div>
+    }))}
+  </div>;
+  function details(project: HistoryProject) {
+    const { conversation, imageUrl, versions } = project;
+    const selected =
+      versions.find((item) => item.id === version) ?? versions.at(-1);
     return (
-      <div className="space-y-6">
-
+      <div className="project-details space-y-3">
         {/* Back button */}
         <button
           type="button"
@@ -189,6 +189,85 @@ export default function HistoryPanel() {
           ← All projects
         </button>
 
+        {/* Project title */}
+        <div>
+          <h3 className="break-words text-lg font-semibold leading-7">
+            {conversation.title || conversation.brief?.prompt}
+          </h3>
+
+          <p className="mt-2 text-xs text-muted">
+            Last updated{" "}
+            {new Date(conversation.updatedAt).toLocaleDateString("en-IN", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            })}
+          </p>
+        </div>
+
+        <div className="flex gap-3">
+          <div className="min-w-0 flex-1">
+            Original
+            {conversation.productImage.type.startsWith("video/") ? (
+              <video controls src={imageUrl} />
+            ) : (
+              <Image
+                width={320}
+                height={380}
+                className="project-photo"
+                src={imageUrl}
+                alt="Original product"
+                unoptimized
+              />
+            )}
+          </div>
+          {selected && (
+            <div className="min-w-0 flex-1">
+              Generated
+              <Image
+                width={320}
+                height={380}
+                className="project-photo"
+                src={selected.url}
+                alt="Generated version"
+                unoptimized
+              />
+            </div>
+          )}
+        </div>
+        {versions.length > 0 && (
+          <div>
+            <h4 className="mb-3 font-semibold">Versions</h4>
+            <div className="flex gap-2 overflow-x-auto">
+              {versions.map((item, i) => (
+                <button
+                  key={item.id}
+                  aria-pressed={item === selected}
+                  onClick={() => setVersion(item.id)}
+                  className="relative w-[31%] shrink-0 rounded-xl border-2 border-transparent aria-pressed:border-primary"
+                >
+                  <Image
+                    src={item.url}
+                    alt=""
+                    width={180}
+                    height={120}
+                    unoptimized
+                    className="aspect-[1.35] w-full rounded-lg object-cover"
+                  />
+                  <span className="absolute bottom-1 left-1 rounded bg-black/75 px-2 text-sm text-white">
+                    V{i + 1}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <p
+          className="truncate border-t border-border pt-4 text-sm text-muted"
+          title={conversation.productImage.name}
+        >
+          Saved locally · {conversation.productImage.name}
+        </p>
         {/* Continue editing */}
         <button
           type="button"
@@ -197,19 +276,23 @@ export default function HistoryPanel() {
             if (
               selectedFile &&
               !window.confirm(
-                "Open saved project? Unsaved changes in the current workspace will be lost."
+                "Open saved project? Unsaved changes in the current workspace will be lost.",
               )
             ) {
               return;
             }
 
-            openProject(conversation);
+            openProject(
+              selected
+                ? { ...conversation, selectedGenerationId: selected.id }
+                : conversation,
+            );
 
             event.currentTarget.closest("dialog")?.close();
           }}
           className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Continue editing →
+          Open project →
         </button>
 
         {/* Delete project */}
@@ -219,22 +302,17 @@ export default function HistoryPanel() {
             aria-labelledby="delete-project-title"
             className="rounded-2xl border border-danger/30 bg-danger/10 p-5"
           >
-            <h4
-              id="delete-project-title"
-              className="text-sm font-semibold"
-            >
+            <h4 id="delete-project-title" className="text-sm font-semibold">
               Delete this project?
             </h4>
             <p className="mt-2 text-xs leading-5 text-muted">
-              This permanently removes the saved project and
-              generated versions from this browser.
+              This permanently removes the saved project and generated versions
+              from this browser.
             </p>
             <div className="mt-4 flex gap-2">
               <button
                 type="button"
-                onClick={() =>
-                  setDeleteConfirmationOpen(false)
-                }
+                onClick={() => setDeleteConfirmationOpen(false)}
                 disabled={isDeleting}
                 className="h-10 flex-1 rounded-xl border border-border bg-surface text-sm font-medium"
               >
@@ -246,18 +324,14 @@ export default function HistoryPanel() {
                 disabled={isDeleting}
                 className="h-10 flex-1 rounded-xl bg-danger text-sm font-semibold text-white"
               >
-                {isDeleting
-                  ? "Deleting..."
-                  : "Delete"}
+                {isDeleting ? "Deleting..." : "Delete"}
               </button>
             </div>
           </div>
         ) : (
           <button
             type="button"
-            onClick={() =>
-              setDeleteConfirmationOpen(true)
-            }
+            onClick={() => setDeleteConfirmationOpen(true)}
             disabled={isDeleting}
             className="w-full rounded-xl border border-danger/30 bg-danger/10 px-5 py-3 text-sm font-medium text-danger transition hover:bg-danger/15 disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -267,52 +341,10 @@ export default function HistoryPanel() {
 
         {/* Delete error */}
         {deleteError && (
-          <p
-            role="alert"
-            className="text-sm text-red-600"
-          >
+          <p role="alert" className="text-sm text-red-600">
             {deleteError}
           </p>
         )}
-
-        {/* Project title */}
-        <div>
-          <h3 className="break-words text-lg font-semibold leading-7">
-            {conversation.brief?.prompt || conversation.title}
-          </h3>
-
-          <p className="mt-2 text-xs text-muted">
-            Last updated{" "}
-            {new Date(
-              conversation.updatedAt
-            ).toLocaleDateString("en-IN", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}
-          </p>
-        </div>
-
-        {/* Original product image */}
-        <div>
-          <p className="mb-3 text-xs font-medium uppercase tracking-widest text-muted">
-            Original product
-          </p>
-
-          <div className="relative h-56 w-full overflow-hidden rounded-2xl border border-border bg-background">
-            <Image
-              src={imageUrl}
-              alt="Original product"
-              fill
-              unoptimized
-              className="object-contain p-4"
-            />
-          </div>
-
-          <p className="mt-2 break-all text-xs text-muted">
-            {conversation.productImage.name}
-          </p>
-        </div>
 
         {/* Creative brief */}
         {conversation.brief && (
@@ -322,11 +354,8 @@ export default function HistoryPanel() {
             </h4>
 
             <div className="mt-4 space-y-3 text-sm">
-
               <div className="flex justify-between gap-4">
-                <span className="text-muted">
-                  Platform
-                </span>
+                <span className="text-muted">Platform</span>
 
                 <span className="font-medium">
                   {conversation.brief.platform}
@@ -334,45 +363,32 @@ export default function HistoryPanel() {
               </div>
 
               <div className="flex justify-between gap-4">
-                <span className="text-muted">
-                  Visual style
-                </span>
+                <span className="text-muted">Visual style</span>
 
-                <span className="font-medium">
-                  {conversation.brief.style}
-                </span>
+                <span className="font-medium">{conversation.brief.style}</span>
               </div>
 
               <div className="flex justify-between gap-4">
-                <span className="text-muted">
-                  Preserve product
-                </span>
+                <span className="text-muted">Preserve product</span>
 
                 <span className="font-medium">
-                  {conversation.brief.preserveProduct
-                    ? "Yes"
-                    : "No"}
+                  {conversation.brief.preserveProduct ? "Yes" : "No"}
                 </span>
               </div>
-
             </div>
           </div>
         )}
 
         {/* Conversation history */}
         <div>
-          <h4 className="mb-4 text-sm font-semibold">
-            Conversation
-          </h4>
+          <h4 className="mb-4 text-sm font-semibold">Conversation</h4>
 
           <div className="space-y-4">
             {conversation.messages.map((message) => (
               <div
                 key={message.id}
                 className={`flex ${
-                  message.role === "user"
-                    ? "justify-end"
-                    : "justify-start"
+                  message.role === "user" ? "justify-end" : "justify-start"
                 }`}
               >
                 <div
@@ -414,27 +430,19 @@ export default function HistoryPanel() {
 
         {conversation.generatedMedia?.length > 0 && (
           <div className="rounded-2xl border border-border bg-background p-5">
-            <h4 className="text-sm font-semibold">
-              Generated versions
-            </h4>
+            <h4 className="text-sm font-semibold">Generated versions</h4>
             <div className="mt-3 flex flex-wrap gap-2">
-              {conversation.generatedMedia.map(
-                (media, index) => (
-                  <span
-                    key={media.id}
-                    className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-muted"
-                  >
-                    V{index + 1} ·{" "}
-                    {media.provider === "fal"
-                      ? "fal AI"
-                      : "Mock"}
-                  </span>
-                )
-              )}
+              {conversation.generatedMedia.map((media, index) => (
+                <span
+                  key={media.id}
+                  className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-muted"
+                >
+                  V{index + 1} · {media.provider === "fal" ? "fal AI" : "Mock"}
+                </span>
+              ))}
             </div>
           </div>
         )}
-
       </div>
     );
   }
@@ -459,98 +467,111 @@ export default function HistoryPanel() {
     return searchable.includes(normalizedSearch);
   });
 
+  visibleProjects.sort((a, b) =>
+    sort === "name"
+      ? a.conversation.title.localeCompare(b.conversation.title)
+      : b.conversation.updatedAt.localeCompare(a.conversation.updatedAt),
+  );
   return (
-    <div className="space-y-4">
-      <label className="block">
-        <span className="sr-only">Search saved projects</span>
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search projects..."
-          className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
-        />
-      </label>
-
-      {visibleProjects.length === 0 && (
-        <p className="rounded-xl border border-border bg-background p-5 text-center text-sm text-muted">
-          No saved projects match your search.
-        </p>
-      )}
-
-      {visibleProjects.map((project) => {
-        const { conversation, imageUrl } = project;
-
-        return (
-          <button
-            key={conversation.id}
-            type="button"
-            onClick={() => {
-              setDeleteError("");
-              setSelectedProject(project);
-            }}
-            className="flex w-full items-center gap-4 rounded-2xl border border-border bg-surface p-4 text-left transition hover:border-primary hover:bg-primary/5"
+    <div className="project-browser">
+      <div className="project-grid">
+        <div className="col-span-full flex gap-3">
+          <label className="min-w-0 flex-1">
+            <span className="sr-only">Search saved projects</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search projects..."
+              className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+            />
+          </label>
+          <select
+            aria-label="Sort projects"
+            className="rounded-xl border border-border bg-surface px-3 text-sm"
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
           >
-            {/* Thumbnail */}
-            <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-background">
-              <Image
-                src={imageUrl}
-                alt="Saved product"
-                fill
-                unoptimized
-                className="object-contain p-2"
-              />
-            </div>
+            <option value="recent">Last edited</option>
+            <option value="name">Name</option>
+          </select>
+        </div>
 
-            {/* Project information */}
-            <div className="min-w-0 flex-1">
-              <h3 className="line-clamp-2 break-words text-sm font-semibold leading-5">
-                {conversation.brief?.prompt ||
-                  conversation.title}
-              </h3>
+        {visibleProjects.length === 0 && (
+          <p className="rounded-xl border border-border bg-background p-5 text-center text-sm text-muted">
+            No saved projects match your search.
+          </p>
+        )}
 
-              {conversation.brief && (
-                <p className="mt-2 text-xs font-medium text-primary">
-                  {conversation.brief.platform}
-                  {" · "}
-                  {conversation.brief.style}
-                </p>
-              )}
+        {visibleProjects.map((project) => {
+          const { conversation, imageUrl } = project;
 
-              <p className="mt-2 text-xs text-muted">
-                {conversation.messages.length}{" "}
-                {conversation.messages.length === 1
-                  ? "message"
-                  : "messages"}
-
-                {" · "}
-
-                {conversation.generatedMedia?.length ?? 0}{" "}
-                {(conversation.generatedMedia?.length ?? 0) === 1
-                  ? "generation"
-                  : "generations"}
-
-                {" · "}
-
-                {new Date(
-                  conversation.updatedAt
-                ).toLocaleDateString("en-IN", {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                })}
-              </p>
-            </div>
-
-            <span
-              aria-hidden="true"
-              className="shrink-0 text-xl text-muted"
+          return (
+            <button
+              key={conversation.id}
+              type="button"
+              onClick={() => {
+                setDeleteError("");
+                setDeleteConfirmationOpen(false);
+                setVersion(conversation.selectedGenerationId ?? "");
+                setSelectedProject(project);
+              }}
+              aria-pressed={selectedProject === project}
+              className="project-tile flex w-full items-center gap-4 rounded-2xl border border-border bg-surface p-4 text-left transition hover:border-primary hover:bg-primary/5"
             >
-              →
-            </span>
-          </button>
-        );
-      })}
+              {/* Thumbnail */}
+              <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-background">
+                <Image
+                  src={project.versions.at(-1)?.url ?? imageUrl}
+                  alt="Saved product"
+                  fill
+                  unoptimized
+                  className="object-contain p-2"
+                />
+              </div>
+
+              {/* Project information */}
+              <div className="min-w-0 flex-1">
+                <h3 className="line-clamp-2 break-words text-sm font-semibold leading-5">
+                  {conversation.title || conversation.brief?.prompt}
+                </h3>
+
+                {conversation.brief && (
+                  <p className="mt-2 text-xs font-medium text-primary">
+                    {conversation.brief.platform}
+                    {" · "}
+                    {conversation.brief.style}
+                  </p>
+                )}
+
+                <p className="mt-2 text-xs text-muted">
+                  {conversation.messages.length}{" "}
+                  {conversation.messages.length === 1 ? "message" : "messages"}
+                  {" · "}
+                  {conversation.generatedMedia?.length ?? 0}{" "}
+                  {(conversation.generatedMedia?.length ?? 0) === 1
+                    ? "generation"
+                    : "generations"}
+                  {" · "}
+                  {new Date(conversation.updatedAt).toLocaleDateString(
+                    "en-IN",
+                    {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    },
+                  )}
+                </p>
+              </div>
+
+              <span aria-hidden="true" className="shrink-0 text-xl text-muted">
+                →
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {selectedProject && details(selectedProject)}
     </div>
   );
 }

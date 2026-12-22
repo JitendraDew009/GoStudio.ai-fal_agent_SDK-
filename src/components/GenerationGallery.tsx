@@ -23,8 +23,7 @@ function GenerationThumbnail({
   isSelected,
   onSelect,
 }: ThumbnailProps) {
-  const thumbnailRef =
-    useRef<HTMLSpanElement>(null);
+  const thumbnailRef = useRef<HTMLSpanElement>(null);
 
   // Create temporary thumbnail URL
   useEffect(() => {
@@ -58,14 +57,12 @@ function GenerationThumbnail({
         ref={thumbnailRef}
         role="img"
         aria-label={`Generation ${version}`}
-        className="block h-20 w-20 rounded-lg bg-background bg-contain bg-center bg-no-repeat"
+        className="block h-20 w-20 rounded-lg bg-background bg-cover bg-center bg-no-repeat"
       />
 
       <span
         className={`mt-1 block text-center text-xs font-medium ${
-          isSelected
-            ? "text-primary"
-            : "text-muted"
+          isSelected ? "text-primary" : "text-muted"
         }`}
       >
         V{version}
@@ -87,25 +84,18 @@ export default function GenerationGallery({
 }: GenerationGalleryProps) {
   const images = media.filter(
     (item) =>
-      item.type === "image" &&
-      item.blob instanceof Blob &&
-      item.blob.size > 0
+      item.type === "image" && item.blob instanceof Blob && item.blob.size > 0,
   );
 
   if (images.length === 0) return null;
 
   return (
-    <div className="min-w-0 rounded-2xl border border-border bg-surface p-4">
+    <div className="versions min-w-0 rounded-2xl border border-border bg-surface p-4">
       <div className="mb-3 flex items-center justify-between gap-4">
-        <h3 className="text-sm font-semibold">
-          Generation history
-        </h3>
+        <h3 className="text-sm font-semibold">Versions</h3>
 
         <span className="text-xs text-muted">
-          {images.length}{" "}
-          {images.length === 1
-            ? "version"
-            : "versions"}
+          {images.length} {images.length === 1 ? "version" : "versions"}
         </span>
       </div>
 
@@ -120,10 +110,6 @@ export default function GenerationGallery({
           />
         ))}
       </div>
-
-      <p className="mt-2 text-xs text-muted">
-        Select a version to preview or compare.
-      </p>
     </div>
   );
 }

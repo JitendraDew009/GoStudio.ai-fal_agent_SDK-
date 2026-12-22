@@ -17,21 +17,21 @@ export default function ComparisonSlider({
   const [position, setPosition] = useState(50);
 
   return (
-    <div className="studio-canvas-grid relative min-h-[440px] min-w-0 flex-1 overflow-hidden rounded-[20px] border border-border">
+    <div className="studio-canvas-grid focus-within:ring-2 focus-within:ring-primary relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-[20px] border border-border">
       <div className="absolute inset-0">
         <Image
           src={originalUrl}
           alt="Original product"
           fill
           unoptimized
-          className="object-contain p-5 pt-12"
+          className="object-contain"
         />
       </div>
 
       <div
         className="absolute inset-0"
         style={{
-          clipPath: `inset(0 ${100 - position}% 0 0)`,
+          clipPath: `inset(0 0 0 ${position}%)`,
         }}
       >
         <Image
@@ -39,7 +39,7 @@ export default function ComparisonSlider({
           alt={generatedLabel}
           fill
           unoptimized
-          className="object-contain p-5 pt-12"
+          className="object-contain"
         />
       </div>
 
@@ -65,11 +65,9 @@ export default function ComparisonSlider({
         min={0}
         max={100}
         value={position}
-        onChange={(event) =>
-          setPosition(Number(event.target.value))
-        }
+        onChange={(event) => setPosition(Number(event.target.value))}
         aria-label="Before and after comparison position"
-        className="absolute bottom-4 left-1/2 z-20 w-[70%] -translate-x-1/2 accent-[var(--primary)]"
+        className="absolute inset-0 z-20 h-full w-full cursor-ew-resize opacity-0"
       />
     </div>
   );

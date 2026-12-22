@@ -1,30 +1,22 @@
 "use client";
+import { usePreview } from "@/context/PreviewContext";
+import Image from "next/image";
 import SaveProjectButton from "./SaveProjectButton";
 import { useProject } from "@/context/ProjectContext";
 import type { GenerationState } from "@/types/generation";
-import type { ConversationMessage,} from "@/types/conversation";
-import { useReducer, useState } from "react";
+import type { ConversationMessage } from "@/types/conversation";
+import { useReducer, useState, useCallback } from "react";
 import GenerationApproval from "./GenerationApproval";
-import {
-  buildGenerationPrompt,
-  extractRefinements,
-} from "@/lib/promptBuilder";
-import {
-  initialCreativeBrief,
-  type CreativeBrief,
-} from "@/types/creative";
+import { buildGenerationPrompt, extractRefinements } from "@/lib/promptBuilder";
+import { initialCreativeBrief, type CreativeBrief } from "@/types/creative";
 
-import {
-  getNextQuestion,
-  isBriefComplete,
-} from "@/lib/clarification";
+import { getNextQuestion, isBriefComplete } from "@/lib/clarification";
 
 import { generationReducer } from "@/lib/generationReducer";
 
 import { initialGenerationState } from "@/types/generation";
 
 type ClarificationPanelProps = {
-  
   prompt: string;
   selectedFile: File;
   messages: ConversationMessage[];
@@ -38,63 +30,60 @@ export default function ClarificationPanel({
   falConversationId,
 }: ClarificationPanelProps) {
   // Creative brief state
-const { activeProject } = useProject();
+  const { activeProject, previewUrl } = useProject();
+  const { generatedUrl } = usePreview();
 
-const [briefState, setBrief] = useState<CreativeBrief>(
-  activeProject?.brief ?? {
-    ...initialCreativeBrief,
-    prompt,
-  }
-);
+  const [briefState, setBrief] = useState<CreativeBrief>(
+    activeProject?.brief ?? {
+      ...initialCreativeBrief,
+      prompt,
+    },
+  );
 
-const conversationText = messages
-  .filter((item) => item.role === "user")
-  .map((item) => item.content)
-  .join("\n")
-  .toLowerCase();
+  const conversationText = messages
+    .filter((item) => item.role === "user")
+    .map((item) => item.content)
+    .join("\n")
+    .toLowerCase();
 
-const brief: CreativeBrief = {
-  ...briefState,
-  platform:
-    conversationText.includes("instagram")
+  const brief: CreativeBrief = {
+    ...briefState,
+    platform: conversationText.includes("instagram")
       ? "Instagram"
       : conversationText.includes("marketplace")
         ? "Marketplace"
         : conversationText.includes("website")
           ? "Website"
           : briefState.platform,
-  style:
-    conversationText.includes("premium")
+    style: conversationText.includes("premium")
       ? "Premium"
       : conversationText.includes("lifestyle")
         ? "Lifestyle"
         : conversationText.includes("minimal")
           ? "Minimal"
           : briefState.style,
-};
+  };
 
-const restoredGeneration: GenerationState =
-  activeProject?.generationPrompt
+  const restoredGeneration: GenerationState = activeProject?.generationPrompt
     ? {
         status: "ready",
         prompt: activeProject.generationPrompt,
       }
     : initialGenerationState;
 
-const [generation, dispatch] = useReducer(
-  generationReducer,
-  restoredGeneration
-);
+  const [generation, dispatch] = useReducer(
+    generationReducer,
+    restoredGeneration,
+  );
 
- // Extract follow-up instructions
-const refinements = extractRefinements(messages);
+  // Extract follow-up instructions
+  const refinements = extractRefinements(messages);
 
-// Combine the original brief with conversation refinements
-const effectiveGenerationPrompt =
-  generation.status === "ready" &&
-  isBriefComplete(brief)
-    ? buildGenerationPrompt(brief, refinements)
-    : "";
+  // Combine the original brief with conversation refinements
+  const effectiveGenerationPrompt =
+    generation.status === "ready" && isBriefComplete(brief)
+      ? buildGenerationPrompt(brief, refinements)
+      : "";
 
   const question = getNextQuestion(brief);
 
@@ -118,9 +107,7 @@ const effectiveGenerationPrompt =
 
     if (
       question.id === "style" &&
-      (option === "Premium" ||
-        option === "Minimal" ||
-        option === "Lifestyle")
+      (option === "Premium" || option === "Minimal" || option === "Lifestyle")
     ) {
       setBrief((previous) => ({
         ...previous,
@@ -145,8 +132,7 @@ const effectiveGenerationPrompt =
       !brief.platform ||
       !brief.style ||
       !isBriefComplete(brief) ||
-      (generation.status !== "idle" &&
-        generation.status !== "failed")
+      (generation.status !== "idle" && generation.status !== "failed")
     ) {
       return;
     }
@@ -162,10 +148,7 @@ const effectiveGenerationPrompt =
       formData.append("platform", brief.platform);
       formData.append("style", brief.style);
 
-      formData.append(
-        "preserveProduct",
-        String(brief.preserveProduct)
-      );
+      formData.append("preserveProduct", String(brief.preserveProduct));
 
       const response = await fetch("/api/chat", {
         method: "POST",
@@ -175,9 +158,7 @@ const effectiveGenerationPrompt =
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data.error || "Unable to prepare creative brief."
-        );
+        throw new Error(data.error || "Unable to prepare creative brief.");
       }
 
       if (
@@ -196,213 +177,218 @@ const effectiveGenerationPrompt =
     } catch (error) {
       dispatch({
         type: "FAIL",
-        error:
-          error instanceof Error
-            ? error.message
-            : "Something went wrong.",
+        error: error instanceof Error ? error.message : "Something went wrong.",
       });
     }
   }
 
+  const showReview = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (element && !generatedUrl) element.scrollIntoView({ block: "start" });
+    },
+    [generatedUrl],
+  );
   // Completed preferences
   if (isBriefComplete(brief)) {
     return (
-      <div className="rounded-2xl border border-border bg-surface p-4">
-        <p className="text-sm font-semibold text-foreground">
-          {generation.status === "ready"
-            ? "✓ Creative brief confirmed"
-            : "Creative brief"}
-        </p>
+      <>
+        <details
+          className="brief-panel rounded-2xl border border-border bg-surface p-4"
+          open={!generatedUrl}
+        >
+          <summary className="cursor-pointer font-semibold">
+            {generatedUrl ? "Review changes" : "Creative brief"}
+          </summary>
+          <p className="text-sm font-semibold text-foreground">
+            {generation.status === "ready"
+              ? "✓ Creative brief confirmed"
+              : "Preferences"}
+          </p>
 
-        {/* Selected preferences */}
-        <div className="mt-5 space-y-3 text-sm">
-          <div className="flex justify-between gap-4">
-            <span className="text-muted">
-              Platform
-            </span>
+          {/* Selected preferences */}
+          <div className="mt-5 space-y-3 text-sm">
+            <div className="flex justify-between gap-4">
+              <span className="text-muted">Platform</span>
 
-            <span className="font-medium">
-              {brief.platform}
-            </span>
-          </div>
+              <span className="font-medium">{brief.platform}</span>
+            </div>
 
-          <div className="flex justify-between gap-4">
-            <span className="text-muted">
-              Visual style
-            </span>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted">Visual style</span>
 
-            <span className="font-medium">
-              {brief.style}
-            </span>
-          </div>
+              <span className="font-medium">{brief.style}</span>
+            </div>
 
-          <div className="flex flex-col gap-2">
-            <span className="text-muted">
-              Product identity
-            </span>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  setBrief((previous) => ({
-                    ...previous,
-                    preserveProduct: true,
-                  }))
-                }
-                className={`h-10 rounded-xl border text-xs font-medium transition ${
-                  brief.preserveProduct
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border text-muted hover:border-primary/40"
-                }`}
-              >
-                Preserve original
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setBrief((previous) => ({
-                    ...previous,
-                    preserveProduct: false,
-                  }))
-                }
-                className={`h-10 rounded-xl border text-xs font-medium transition ${
-                  !brief.preserveProduct
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border text-muted hover:border-primary/40"
-                }`}
-              >
-                Allow changes
-              </button>
+            <div className="flex flex-col gap-2">
+              <span className="text-muted">Product identity</span>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBrief((previous) => ({
+                      ...previous,
+                      preserveProduct: true,
+                    }))
+                  }
+                  className={`h-10 rounded-xl border text-xs font-medium transition ${
+                    brief.preserveProduct
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border text-muted hover:border-primary/40"
+                  }`}
+                >
+                  Preserve original
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBrief((previous) => ({
+                      ...previous,
+                      preserveProduct: false,
+                    }))
+                  }
+                  className={`h-10 rounded-xl border text-xs font-medium transition ${
+                    !brief.preserveProduct
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border text-muted hover:border-primary/40"
+                  }`}
+                >
+                  Allow changes
+                </button>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Confirmation and retry button */}
-        {(generation.status === "idle" ||
-          generation.status === "failed" ||
-          generation.status === "preparing") && (
-          <button
-            type="button"
-            onClick={handleConfirm}
-            disabled={isPreparing}
-            className="mt-5 h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isPreparing
-              ? "Preparing instructions..."
-              : generation.status === "failed"
-                ? "Try again"
-                : "Confirm brief"}
-          </button>
-        )}
-
-        {/* Ready state */}
-        {generation.status === "ready" && (
-          <div className="mt-4 rounded-2xl border border-border bg-surface-elevated p-4">
-            <div
-              role="status"
-              className="flex items-center gap-2"
+          {/* Confirmation and retry button */}
+          {(generation.status === "idle" ||
+            generation.status === "failed" ||
+            generation.status === "preparing") && (
+            <button
+              type="button"
+              onClick={handleConfirm}
+              disabled={isPreparing}
+              className="mt-5 h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <span className="h-2 w-2 rounded-full bg-primary" />
+              {isPreparing
+                ? "Preparing instructions..."
+                : generation.status === "failed"
+                  ? "Try again"
+                  : "Confirm brief"}
+            </button>
+          )}
 
-              <p className="text-sm font-medium text-primary">
-                Ready for generation
-              </p>
-            </div>
+          {/* Ready state */}
+          {generation.status === "ready" && (
+            <div
+              ref={showReview}
+              className="mt-4 rounded-2xl border border-border bg-surface-elevated p-4"
+            >
+              {previewUrl && (
+                <Image
+                  src={previewUrl}
+                  unoptimized
+                  width={360}
+                  height={240}
+                  className="mb-4 h-48 w-full rounded-xl bg-background object-contain"
+                  alt="Product for review"
+                />
+              )}
+              <div role="status" className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-primary" />
 
-            <p className="mt-2 text-xs text-muted">
-              Your creative instructions are prepared.
-              No image has been generated yet.
-            </p>
-
-            {/* Expandable prompt preview */}
-            <details className="mt-4">
-              <summary className="cursor-pointer text-sm font-medium text-primary">
-                View creative instructions
-              </summary>
-
-              <div className="mt-3 max-h-56 overflow-y-auto rounded-lg bg-background p-4">
-                <p className="text-xs leading-6 break-words whitespace-pre-wrap text-foreground">
-                  {effectiveGenerationPrompt}
+                <p className="text-sm font-medium text-primary">
+                  Ready for generation
                 </p>
               </div>
-            </details>
 
-            {/* Conversation refinements */}
-{refinements.length > 0 && (
-  <div className="mt-4 rounded-2xl border border-border bg-surface p-4">
-    <div className="flex items-center justify-between gap-3">
-      <h4 className="text-sm font-semibold text-primary">
-        Creative refinements
-      </h4>
+              <p className="mt-2 text-xs text-muted">
+                Your creative instructions are prepared.
+              </p>
 
-      <span className="rounded-full bg-primary px-2.5 py-1 text-xs text-white">
-        {refinements.length}
-      </span>
-    </div>
+              {/* Expandable prompt preview */}
+              <details className="mt-4">
+                <summary className="cursor-pointer text-sm font-medium text-primary">
+                  View creative instructions
+                </summary>
 
-    <ol className="mt-3 space-y-3">
-      {refinements.map((instruction, index) => (
-        <li
-          key={`${index}-${instruction}`}
-          className="flex items-start gap-3 text-sm"
-        >
-          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-medium text-primary">
-            {index + 1}
-          </span>
+                <div className="mt-3 max-h-56 overflow-y-auto rounded-lg bg-background p-4">
+                  <p className="text-xs leading-6 break-words whitespace-pre-wrap text-foreground">
+                    {effectiveGenerationPrompt}
+                  </p>
+                </div>
+              </details>
 
-          <span className="min-w-0 break-words leading-5">
-            {instruction}
-          </span>
-        </li>
-      ))}
-    </ol>
+              {/* Conversation refinements */}
+              {refinements.length > 0 && (
+                <div className="mt-4 rounded-2xl border border-border bg-surface p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <h4 className="text-sm font-semibold text-primary">
+                      Creative refinements
+                    </h4>
 
-    <p className="mt-4 text-xs leading-5 text-muted">
-      These instructions are included in your
-      updated creative prompt.
-    </p>
-  </div>
-)}
-            <GenerationApproval
-              key={effectiveGenerationPrompt}
-              generationPrompt={effectiveGenerationPrompt}
-              selectedFile={selectedFile}
-              platform={brief.platform}
-            />
+                    <span className="rounded-full bg-primary px-2.5 py-1 text-xs text-white">
+                      {refinements.length}
+                    </span>
+                  </div>
 
+                  <ol className="mt-3 space-y-3">
+                    {refinements.map((instruction, index) => (
+                      <li
+                        key={`${index}-${instruction}`}
+                        className="flex items-start gap-3 text-sm"
+                      >
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-medium text-primary">
+                          {index + 1}
+                        </span>
 
-            <SaveProjectButton
-              selectedFile={selectedFile}
-              messages={messages}
-              brief={brief}
-              generationPrompt={effectiveGenerationPrompt}
-              falConversationId={falConversationId}
-            />
-          </div>
-        )}
+                        <span className="min-w-0 break-words leading-5">
+                          {instruction}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
 
-        {/* Failed state */}
-        {generation.status === "failed" && (
-          <div
-            role="alert"
-            className="mt-4 rounded-lg bg-red-50 p-3"
+                  <p className="mt-4 text-xs leading-5 text-muted">
+                    These instructions are included in your updated creative
+                    prompt.
+                  </p>
+                </div>
+              )}
+              <GenerationApproval
+                key={effectiveGenerationPrompt}
+                generationPrompt={effectiveGenerationPrompt}
+                selectedFile={selectedFile}
+                platform={brief.platform}
+              />
+            </div>
+          )}
+
+          {/* Failed state */}
+          {generation.status === "failed" && (
+            <div role="alert" className="mt-4 rounded-lg bg-red-50 p-3">
+              <p className="text-sm text-red-600">{generation.error}</p>
+            </div>
+          )}
+
+          {/* Edit preferences */}
+          <button
+            type="button"
+            onClick={handleEdit}
+            disabled={isPreparing}
+            className="mt-5 text-sm font-medium text-primary hover:underline disabled:opacity-50"
           >
-            <p className="text-sm text-red-600">
-              {generation.error}
-            </p>
-          </div>
+            Edit preferences
+          </button>
+        </details>
+        {generation.status === "ready" && (
+          <SaveProjectButton
+            selectedFile={selectedFile}
+            messages={messages}
+            brief={brief}
+            generationPrompt={effectiveGenerationPrompt}
+            falConversationId={falConversationId}
+          />
         )}
-
-        {/* Edit preferences */}
-        <button
-          type="button"
-          onClick={handleEdit}
-          disabled={isPreparing}
-          className="mt-5 text-sm font-medium text-primary hover:underline disabled:opacity-50"
-        >
-          Edit preferences
-        </button>
-      </div>
+      </>
     );
   }
 
@@ -416,14 +402,10 @@ const effectiveGenerationPrompt =
       </p>
 
       {brief.platform && (
-        <p className="mb-3 text-xs text-muted">
-          Platform: {brief.platform}
-        </p>
+        <p className="mb-3 text-xs text-muted">Platform: {brief.platform}</p>
       )}
 
-      <p className="text-sm font-medium">
-        {question.question}
-      </p>
+      <p className="text-sm font-medium">{question.question}</p>
 
       <div className="mt-4 flex flex-wrap gap-2">
         {question.options.map((option) => (

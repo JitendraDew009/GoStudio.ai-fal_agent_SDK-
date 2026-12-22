@@ -2,65 +2,67 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import Image from "next/image";
+import { usePreview } from "@/context/PreviewContext";
 import { useProject } from "@/context/ProjectContext";
 
-import type {
-  ConversationMessage,
-} from "@/types/conversation";
+import type { ConversationMessage } from "@/types/conversation";
 
 import ClarificationPanel from "./ClarificationPanel";
 import Icon from "./ui/Icon";
 
 type ChatPanelProps = {
-  initialPrompt:string;
+  initialPrompt: string;
   selectedFile: File;
 };
 
 const suggestions = [
   {
     title: "Studio product shot",
-    description:
-      "Clean background and professional lighting.",
+    description: "Clean background and professional lighting.",
     prompt:
       "Create a premium studio product photo with a clean background and soft lighting.",
   },
   {
     title: "Lifestyle advertisement",
-    description:
-      "Show your product in a real-life setting.",
+    description: "Show your product in a real-life setting.",
     prompt:
       "Create a lifestyle advertisement showing my product in a natural setting.",
   },
   {
     title: "Social media campaign",
-    description:
-      "Create an eye-catching promotional visual.",
+    description: "Create an eye-catching promotional visual.",
     prompt:
       "Create a promotional image for an Instagram campaign featuring my product.",
   },
 ];
 
 export default function ChatPanel({
-  selectedFile, initialPrompt,
+  selectedFile,
+  initialPrompt,
 }: ChatPanelProps) {
-  const { activeProject } = useProject();
+  const { activeProject, previewUrl } = useProject();
+  const { generatedUrl, generatedMedia, selectedMediaId, status } =
+    usePreview();
+  const selectedIndex = generatedMedia.findIndex(
+    (item) => item.id === selectedMediaId,
+  );
 
   // Chat states
   const [message, setMessage] = useState(initialPrompt);
 
-  const [messages, setMessages] = useState<
-    ConversationMessage[]
-  >(activeProject?.messages ?? []);
+  const [messages, setMessages] = useState<ConversationMessage[]>(
+    activeProject?.messages ?? [],
+  );
 
   const [isLoading, setIsLoading] = useState(false);
 
   const [error, setError] = useState("");
 
   // Restore remote conversation identity
-  const [falConversationId, setFalConversationId] =
-    useState<string | null>(
-      activeProject?.falConversationId ?? null
-    );
+  const [falConversationId, setFalConversationId] = useState<string | null>(
+    activeProject?.falConversationId ?? null,
+  );
 
   const messagesRef = useRef<HTMLDivElement>(null);
 
@@ -70,10 +72,10 @@ export default function ChatPanel({
   useEffect(() => {
     const container = messagesRef.current;
 
-    if (container) {
+    if (container && (!activeProject || messages !== activeProject.messages)) {
       container.scrollTop = container.scrollHeight;
     }
-  }, [messages, isLoading]);
+  }, [messages, isLoading, activeProject]);
 
   // Cancel pending request on unmount
   useEffect(() => {
@@ -83,9 +85,7 @@ export default function ChatPanel({
   }, []);
 
   // Submit chat message
-  async function handleSubmit(
-    event: React.SubmitEvent<HTMLFormElement>
-  ) {
+  async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const trimmedMessage = message.trim();
@@ -99,10 +99,7 @@ export default function ChatPanel({
       createdAt: new Date().toISOString(),
     };
 
-    setMessages((previous) => [
-      ...previous,
-      userMessage,
-    ]);
+    setMessages((previous) => [...previous, userMessage]);
 
     setMessage("");
     setError("");
@@ -119,20 +116,12 @@ export default function ChatPanel({
       formData.append("message", trimmedMessage);
       formData.append("image", selectedFile);
       // Identify follow-up messages
-      const isFollowUp = messages.some(
-        (item) => item.role === "user"
-      );
+      const isFollowUp = messages.some((item) => item.role === "user");
 
-      formData.append(
-        "isFollowUp",
-        String(isFollowUp)
-      );
+      formData.append("isFollowUp", String(isFollowUp));
       // Reuse existing fal conversation
       if (falConversationId) {
-        formData.append(
-          "conversationId",
-          falConversationId
-        );
+        formData.append("conversationId", falConversationId);
       }
 
       const response = await fetch("/api/chat", {
@@ -154,18 +143,11 @@ export default function ChatPanel({
       }
 
       if (!response.ok) {
-        throw new Error(
-          data.error || "Unable to send message."
-        );
+        throw new Error(data.error || "Unable to send message.");
       }
 
-      if (
-        typeof data.message !== "string" ||
-        !data.message.trim()
-      ) {
-        throw new Error(
-          "Invalid response from server."
-        );
+      if (typeof data.message !== "string" || !data.message.trim()) {
+        throw new Error("Invalid response from server.");
       }
 
       const assistantMessage: ConversationMessage = {
@@ -179,18 +161,13 @@ export default function ChatPanel({
           : {}),
       };
 
-      setMessages((previous) => [
-        ...previous,
-        assistantMessage,
-      ]);
+      setMessages((previous) => [...previous, assistantMessage]);
     } catch (err) {
       if (controller.signal.aborted) return;
 
       // Remove failed submission and restore input
       setMessages((previous) =>
-        previous.filter(
-          (item) => item.id !== userMessage.id
-        )
+        previous.filter((item) => item.id !== userMessage.id),
       );
 
       setMessage(trimmedMessage);
@@ -198,7 +175,7 @@ export default function ChatPanel({
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to send message. Please try again."
+          : "Unable to send message. Please try again.",
       );
     } finally {
       if (!controller.signal.aborted) {
@@ -209,8 +186,7 @@ export default function ChatPanel({
   }
 
   return (
-    <aside className="flex min-h-[480px] min-w-0 flex-col border-t border-border bg-sidebar lg:min-h-0 lg:border-t-0 lg:border-l">
-
+    <aside className="assistant flex min-h-[480px] min-w-0 flex-col border-t border-border bg-sidebar lg:min-h-0 lg:border-t-0 lg:border-l">
       {/* Chat header */}
       <div className="flex h-16 items-center gap-3 border-b border-border px-5">
         <div className="brand-mark flex h-9 w-9 items-center justify-center rounded-xl text-background">
@@ -220,9 +196,7 @@ export default function ChatPanel({
           <h2 className="text-[15px] font-semibold tracking-tight">
             Creative assistant
           </h2>
-          <p className="mt-0.5 text-[11px] text-muted">
-            Product-aware AI
-          </p>
+          <p className="mt-0.5 text-[11px] text-muted">Product-aware AI</p>
         </div>
       </div>
 
@@ -231,6 +205,26 @@ export default function ChatPanel({
         ref={messagesRef}
         className="soft-scrollbar mt-0 min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5"
       >
+        {previewUrl && (!messages.length || !generatedUrl || activeProject) && (
+          <div
+            className={`flex items-center gap-4 rounded-2xl border border-border bg-surface p-3 ${generatedUrl ? "lg:hidden" : ""}`}
+          >
+            <Image
+              src={previewUrl}
+              unoptimized
+              width={112}
+              height={96}
+              className="h-24 w-28 rounded-xl object-cover"
+              alt="Source photo"
+            />
+            <div className="min-w-0">
+              <b>Source photo</b>
+              <p className="mt-2 truncate text-sm text-muted">
+                {selectedFile.name}
+              </p>
+            </div>
+          </div>
+        )}
         {/* Suggested prompts */}
         {messages.length === 0 && (
           <div className="space-y-3">
@@ -238,14 +232,10 @@ export default function ChatPanel({
               <button
                 key={suggestion.title}
                 type="button"
-                onClick={() =>
-                  setMessage(suggestion.prompt)
-                }
+                onClick={() => setMessage(suggestion.prompt)}
                 className="w-full rounded-2xl border border-border bg-surface p-4 text-left transition hover:border-primary/40 hover:bg-surface-elevated"
               >
-                <p className="text-sm font-medium">
-                  {suggestion.title}
-                </p>
+                <p className="text-sm font-medium">{suggestion.title}</p>
 
                 <p className="mt-1 text-xs leading-5 text-muted">
                   {suggestion.description}
@@ -259,10 +249,9 @@ export default function ChatPanel({
         {messages.map((item) => (
           <div
             key={item.id}
-            className={`flex ${
-              item.role === "user"
-                ? "justify-end"
-                : "justify-start"
+            data-role={item.role}
+            className={`conversation-row flex ${
+              item.role === "user" ? "justify-end" : "justify-start"
             }`}
           >
             <div
@@ -272,13 +261,30 @@ export default function ChatPanel({
                   : "rounded-bl-sm border border-border bg-surface-elevated text-foreground"
               } studio-message-enter`}
             >
-              <p className="whitespace-pre-wrap break-words">
-                {item.content}
-              </p>
+              <p className="whitespace-pre-wrap break-words">{item.content}</p>
             </div>
           </div>
         ))}
 
+        {generatedUrl && status === "completed" && (
+          <div className="result-card">
+            <Image
+              src={generatedUrl}
+              unoptimized
+              width={320}
+              height={320}
+              className="w-full rounded-xl object-contain"
+              alt="Selected version"
+            />
+            <p className="mt-3 rounded-xl border border-primary/20 bg-primary/10 py-3 text-center font-medium text-primary">
+              ✓{" "}
+              {generatedMedia[selectedIndex]?.provider === "mock"
+                ? "Mock preview"
+                : "Version " + (selectedIndex + 1)}{" "}
+              ready
+            </p>
+          </div>
+        )}
         {/* Loading indicator */}
         {isLoading && (
           <div
@@ -290,9 +296,7 @@ export default function ChatPanel({
         )}
 
         {/* Creative clarification */}
-        {messages.some(
-          (item) => item.role === "assistant"
-        ) && (
+        {messages.some((item) => item.role === "assistant") && (
           <ClarificationPanel
             prompt={messages[0].content}
             selectedFile={selectedFile}
@@ -319,13 +323,15 @@ export default function ChatPanel({
       >
         <textarea
           value={message}
-          onChange={(event) =>
-            setMessage(event.target.value)
+          onChange={(event) => setMessage(event.target.value)}
+          placeholder={
+            messages.length
+              ? "Describe your next edit..."
+              : "Describe your idea..."
           }
-          placeholder="Describe your idea..."
           aria-label="Describe your advertisement"
           disabled={isLoading}
-          rows={2}
+          rows={1}
           maxLength={10000}
           onKeyDown={(event) => {
             if (
@@ -367,7 +373,7 @@ export default function ChatPanel({
             {isLoading ? (
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#07120f]/30 border-t-[#07120f]" />
             ) : (
-              <Icon name="back" size={18} className="rotate-180" />
+              <Icon name="arrow" size={22} className="-rotate-90" />
             )}
           </button>
         </div>

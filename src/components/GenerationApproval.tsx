@@ -1,17 +1,11 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useRef, useState } from "react";
 import LiveGenerationButton from "./LiveGenerationButton";
 
 import type { Platform } from "@/types/creative";
 import { usePreview } from "@/context/PreviewContext";
-import {
-  submitGenerationRequest,
-} from "@/lib/generationApi";
+import { submitGenerationRequest } from "@/lib/generationApi";
 
 import type { GeneratedMedia } from "@/types/generation";
 
@@ -22,9 +16,7 @@ type GenerationApprovalProps = {
 };
 
 // Create a local mock advertisement
-async function createMockPreview(
-  file: File
-): Promise<Blob> {
+async function createMockPreview(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
 
   try {
@@ -40,12 +32,7 @@ async function createMockPreview(
     }
 
     // Background gradient
-    const gradient = context.createLinearGradient(
-      0,
-      0,
-      1080,
-      1080
-    );
+    const gradient = context.createLinearGradient(0, 0, 1080, 1080);
 
     gradient.addColorStop(0, "#f4ede0");
     gradient.addColorStop(1, "#dcebe3");
@@ -57,10 +44,7 @@ async function createMockPreview(
     const maxWidth = 880;
     const maxHeight = 840;
 
-    const scale = Math.min(
-      maxWidth / bitmap.width,
-      maxHeight / bitmap.height
-    );
+    const scale = Math.min(maxWidth / bitmap.width, maxHeight / bitmap.height);
 
     const width = bitmap.width * scale;
     const height = bitmap.height * scale;
@@ -75,13 +59,7 @@ async function createMockPreview(
     context.shadowBlur = 35;
     context.shadowOffsetY = 16;
 
-    context.drawImage(
-      bitmap,
-      x,
-      y,
-      width,
-      height
-    );
+    context.drawImage(bitmap, x, y, width, height);
 
     context.restore();
 
@@ -90,26 +68,18 @@ async function createMockPreview(
     context.font = "500 22px Arial";
     context.textAlign = "center";
 
-    context.fillText(
-      "PRODUCT STUDIO · MOCK PREVIEW",
-      540,
-      1020
-    );
+    context.fillText("PRODUCT STUDIO · MOCK PREVIEW", 540, 1020);
 
     // Convert canvas into persistent Blob
-    const blob = await new Promise<Blob>(
-      (resolve, reject) => {
-        canvas.toBlob((result) => {
-          if (result) {
-            resolve(result);
-          } else {
-            reject(
-              new Error("Unable to create preview.")
-            );
-          }
-        }, "image/png");
-      }
-    );
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((result) => {
+        if (result) {
+          resolve(result);
+        } else {
+          reject(new Error("Unable to create preview."));
+        }
+      }, "image/png");
+    });
 
     return blob;
   } finally {
@@ -138,21 +108,17 @@ export default function GenerationApproval({
 
   const [error, setError] = useState("");
 
-  const [progressMessage, setProgressMessage] =
-    useState("");
-  const [isMockProcessing, setIsMockProcessing] =
-    useState(false);
+  const [progressMessage, setProgressMessage] = useState("");
+  const [isMockProcessing, setIsMockProcessing] = useState(false);
 
-  const controllerRef =
-    useRef<AbortController | null>(null);
+  const controllerRef = useRef<AbortController | null>(null);
 
   const requestRef = useRef(0);
 
   const pendingRef = useRef(false);
 
   const isApproved =
-    approval?.prompt === generationPrompt &&
-    approval?.file === selectedFile;
+    approval?.prompt === generationPrompt && approval?.file === selectedFile;
 
   const isGenerating = status === "generating";
 
@@ -170,11 +136,7 @@ export default function GenerationApproval({
         cancelGeneration();
       }
     };
-  }, [
-    generationPrompt,
-    selectedFile,
-    cancelGeneration,
-  ]);
+  }, [generationPrompt, selectedFile, cancelGeneration]);
 
   // Approve current creative instructions
   function handleApprove() {
@@ -218,11 +180,7 @@ export default function GenerationApproval({
 
   // Submit approved generation request
   async function handleGenerate() {
-    if (
-      !isApproved ||
-      isGenerating ||
-      pendingRef.current
-    ) {
+    if (!isApproved || isGenerating || pendingRef.current) {
       return;
     }
 
@@ -236,17 +194,13 @@ export default function GenerationApproval({
     controllerRef.current = controller;
 
     setError("");
-    setProgressMessage(
-      "Validating your generation request..."
-    );
+    setProgressMessage("Validating your generation request...");
 
     startGeneration();
 
     // Prevent indefinitely pending network requests
     const timeout = setTimeout(() => {
-      controller.abort(
-        new Error("Generation request timed out.")
-      );
+      controller.abort(new Error("Generation request timed out."));
     }, 30000);
 
     try {
@@ -267,29 +221,17 @@ export default function GenerationApproval({
       controller.signal.throwIfAborted();
 
       // Step 2: Confirm mock response
-      if (
-        response.mock !== true ||
-        response.status !== "ready"
-      ) {
-        throw new Error(
-          "Unexpected generation response."
-        );
+      if (response.mock !== true || response.status !== "ready") {
+        throw new Error("Unexpected generation response.");
       }
 
-      setProgressMessage(
-        "Creating your local preview..."
-      );
+      setProgressMessage("Creating your local preview...");
 
       // Step 3: Generate local mock preview
-      const blob = await createMockPreview(
-        selectedFile
-      );
+      const blob = await createMockPreview(selectedFile);
 
       // Ignore outdated results
-      if (
-        requestId !== requestRef.current ||
-        controller.signal.aborted
-      ) {
+      if (requestId !== requestRef.current || controller.signal.aborted) {
         return;
       }
 
@@ -303,8 +245,7 @@ export default function GenerationApproval({
 
         prompt: generationPrompt,
 
-        fileName:
-          `product-studio-${Date.now()}.png`,
+        fileName: `product-studio-${Date.now()}.png`,
 
         mimeType: "image/png",
 
@@ -323,12 +264,11 @@ export default function GenerationApproval({
         return;
       }
 
-      const message =
-        controller.signal.aborted
-          ? "Generation request timed out. Please try again."
-          : exception instanceof Error
-            ? exception.message
-            : "Unable to create your preview.";
+      const message = controller.signal.aborted
+        ? "Generation request timed out. Please try again."
+        : exception instanceof Error
+          ? exception.message
+          : "Unable to create your preview.";
 
       setError(message);
       setProgressMessage("");
@@ -350,16 +290,12 @@ export default function GenerationApproval({
       {/* Generation history */}
       {generatedMedia.length > 0 && (
         <div className="rounded-xl border border-border bg-background p-4">
-          <p className="text-sm font-medium text-primary">
-            Generation history
-          </p>
+          <p className="text-sm font-medium text-primary">Generation history</p>
 
           <p className="mt-1 text-xs text-muted">
             {generatedMedia.length}{" "}
-            {generatedMedia.length === 1
-              ? "preview"
-              : "previews"}{" "}
-            in this project.
+            {generatedMedia.length === 1 ? "preview" : "previews"} in this
+            project.
           </p>
         </div>
       )}
@@ -367,22 +303,16 @@ export default function GenerationApproval({
       {/* Approval request */}
       {!isApproved && (
         <div>
-          <h3 className="text-sm font-semibold">
-            Ready to create your advertisement?
-          </h3>
+          <h3 className="text-sm font-semibold">Review edit</h3>
 
           <p className="mt-2 text-sm leading-6 text-muted">
-            Review your creative instructions before
-            approving generation.
+            Review your creative instructions before approving generation.
           </p>
 
           <button
             type="button"
             onClick={handleApprove}
-            disabled={
-              isGenerating ||
-              !generationPrompt.trim()
-            }
+            disabled={isGenerating || !generationPrompt.trim()}
             className="mt-4 h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             Approve generation
@@ -416,9 +346,8 @@ export default function GenerationApproval({
           {/* Mock mode disclosure */}
           <div className="rounded-xl border border-warning/20 bg-warning/10 p-3">
             <p className="text-xs leading-5 text-warning">
-              Mock mode · The server validates your request.
-              Your browser creates the preview locally.
-              AI generation is disabled.
+              Mock mode · The server validates your request. This preview runs
+              locally and uses no generation credits.
             </p>
           </div>
 
@@ -461,8 +390,7 @@ export default function GenerationApproval({
               </p>
 
               <p className="mt-2 text-xs leading-5 text-muted">
-                Save your project to keep the generated
-                preview on this browser.
+                Save your project to keep the generated preview on this browser.
               </p>
             </div>
           )}
@@ -477,9 +405,7 @@ export default function GenerationApproval({
                 Generation failed
               </p>
 
-              <p className="mt-2 text-xs leading-5 text-red-600">
-                {error}
-              </p>
+              <p className="mt-2 text-xs leading-5 text-red-600">{error}</p>
             </div>
           )}
 
@@ -494,8 +420,8 @@ export default function GenerationApproval({
                 {error
                   ? "Try again"
                   : generatedMedia.length > 0
-                    ? "↻ Generate again"
-                    : "✦ Generate advertisement"}
+                    ? "New mock preview"
+                    : "Try mock preview"}
               </button>
 
               <button

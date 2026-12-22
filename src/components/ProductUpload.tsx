@@ -3,12 +3,7 @@
 import Image from "next/image";
 import Icon from "@/components/ui/Icon";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ChangeEvent,
-} from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import { importImageFromUrl } from "@/lib/imageUrl";
 
@@ -16,9 +11,7 @@ type ProductUploadProps = {
   selectedFile: File | null;
   previewUrl: string | null;
   error: string;
-  onFileChange: (
-    event: ChangeEvent<HTMLInputElement>
-  ) => void;
+  onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onUrlImport: (file: File) => void;
   onRemove: () => void;
   onFileSelect?: (file: File) => void;
@@ -33,17 +26,16 @@ export default function ProductUpload({
   onRemove,
   onFileSelect,
 }: ProductUploadProps) {
-  const dialog=useRef<HTMLDialogElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const [imageUrl, setImageUrl] = useState("");
 
-  const [isImporting, setIsImporting] =
-    useState(false);
+  const [isImporting, setIsImporting] = useState(false);
 
   const [urlError, setUrlError] = useState("");
   const [isDragging, setIsDragging] = useState(false);
 
-  const controllerRef =
-    useRef<AbortController | null>(null);
+  const controllerRef = useRef<AbortController | null>(null);
 
   // Cancel pending imports when component unmounts
   useEffect(() => {
@@ -68,10 +60,7 @@ export default function ProductUpload({
     }, 15000);
 
     try {
-      const file = await importImageFromUrl(
-        imageUrl,
-        controller.signal
-      );
+      const file = await importImageFromUrl(imageUrl, controller.signal);
 
       if (controller.signal.aborted) return;
 
@@ -81,14 +70,10 @@ export default function ProductUpload({
       onUrlImport(file);
     } catch (err) {
       if (controller.signal.aborted) {
-        setUrlError(
-          "Image import timed out. Please try again."
-        );
+        setUrlError("Image import timed out. Please try again.");
       } else {
         setUrlError(
-          err instanceof Error
-            ? err.message
-            : "Unable to import the image."
+          err instanceof Error ? err.message : "Unable to import the image.",
         );
       }
     } finally {
@@ -122,12 +107,9 @@ export default function ProductUpload({
         }
       }}
       className={`drop-zone w-full rounded-[24px] border border-dashed p-5 text-center transition sm:p-7 ${
-        isDragging
-          ? "border-primary bg-primary/5"
-          : "border-border bg-surface"
+        isDragging ? "border-primary bg-primary/5" : "border-border bg-surface"
       }`}
     >
-
       {/* Image preview */}
       {previewUrl && selectedFile ? (
         <>
@@ -147,9 +129,14 @@ export default function ProductUpload({
         </>
       ) : (
         <>
-          <div aria-hidden="true" className="photo-stack"><span/><span/></div>
-          <Icon name="upload" size={36} className="mx-auto"/>
-          <h2 className="mt-2 text-lg font-semibold lg:text-2xl">Drop a product photo here</h2>
+          <div aria-hidden="true" className="photo-stack">
+            <span />
+            <span />
+          </div>
+          <Icon name="upload" size={36} className="mx-auto" />
+          <h2 className="mt-2 text-lg font-semibold lg:text-2xl">
+            Drop a product photo here
+          </h2>
         </>
       )}
 
@@ -163,11 +150,10 @@ export default function ProductUpload({
           }`}
         >
           <Icon name="image" size={17} />
-          {selectedFile
-            ? "Change photo"
-            : "Choose photo"}
+          {selectedFile ? "Change photo" : "Choose photo"}
 
           <input
+            ref={fileInput}
             type="file"
             accept="image/jpeg,image/png,image/webp"
             disabled={isImporting}
@@ -191,62 +177,84 @@ export default function ProductUpload({
         )}
       </div>
 
-      <button type="button" className="mx-auto mt-4 flex items-center gap-2 underline underline-offset-4" onClick={()=>dialog.current?.showModal()}><Icon name="link"/>Import from URL</button>
-      <dialog ref={dialog} aria-label="Import image" className="m-auto w-[94%] max-w-lg rounded-2xl border border-border bg-sidebar p-6 text-foreground backdrop:bg-black/70">
-        <div className="mb-5 flex items-center justify-between text-xl font-semibold">Import image<button type="button" aria-label="Close import" onClick={()=>{controllerRef.current?.abort();dialog.current?.close()}}>×</button></div>
-      {/* URL input */}
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void handleImport();
-        }}
-        className="text-left"
+      <button
+        type="button"
+        className="mx-auto mt-4 flex items-center gap-2 underline underline-offset-4"
+        onClick={() => dialog.current?.showModal()}
       >
-        <label
-          htmlFor="product-image-url"
-          className="mb-2 block text-sm font-medium"
-        >
-          Import from URL
-        </label>
-
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <input
-            id="product-image-url"
-            type="url"
-            value={imageUrl}
-            disabled={isImporting}
-            onChange={(event) => {
-              setImageUrl(event.target.value);
-              setUrlError("");
-            }}
-            placeholder="https://example.com/product.jpg"
-            className="min-w-0 flex-1 rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none transition placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:opacity-60"
-          />
-
+        <Icon name="link" />
+        Import from URL
+      </button>
+      <dialog
+        ref={dialog}
+        onClose={() => controllerRef.current?.abort()}
+        aria-label="Import image"
+        className="m-auto w-[94%] max-w-lg rounded-2xl border border-border bg-sidebar p-6 text-foreground backdrop:bg-black/70"
+      >
+        <div className="mb-5 flex items-center justify-between text-xl font-semibold">
+          Import image
           <button
-            type="submit"
-            disabled={
-              !imageUrl.trim() || isImporting
-            }
-            className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-surface-elevated px-5 text-sm font-medium transition hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-40"
+            type="button"
+            aria-label="Close import"
+            onClick={() => {
+              controllerRef.current?.abort();
+              dialog.current?.close();
+            }}
           >
-            {isImporting
-              ? "Importing..."
-              : "Import →"}
+            ×
           </button>
         </div>
+        {/* URL input */}
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleImport();
+          }}
+          className="text-left"
+        >
+          <label
+            htmlFor="product-image-url"
+            className="mb-2 block text-sm font-medium"
+          >
+            Paste image URL
+          </label>
 
-        <p className="mt-2 text-xs leading-5 text-muted">
-          Use a publicly accessible direct image link.
-        </p>
-      </form>
+          <div className="flex flex-col gap-3">
+            <input
+              id="product-image-url"
+              type="url"
+              value={imageUrl}
+              disabled={isImporting}
+              onChange={(event) => {
+                setImageUrl(event.target.value);
+                setUrlError("");
+              }}
+              placeholder="https://example.com/product.jpg"
+              className="min-w-0 flex-1 rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none transition placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:opacity-60"
+            />
 
-      {urlError && <p role="alert" className="mt-3 text-danger">{urlError}</p>}
+            <button
+              type="submit"
+              disabled={!imageUrl.trim() || isImporting}
+              className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary text-[#07120f] px-5 text-base font-medium transition hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {isImporting ? "Importing..." : "Import →"}
+            </button>
+          </div>
+
+          <p className="mt-2 text-xs leading-5 text-muted">
+            Use a publicly accessible direct image link.
+          </p>
+        </form>
+
+        {urlError && (
+          <p role="alert" className="mt-3 text-danger">
+            {urlError}
+          </p>
+        )}
       </dialog>
       {/* Upload guidelines */}
-      <p className="mt-4 text-sm text-muted">
-        JPG, PNG or WebP · Max 4 MB
-      </p>
+      <p className="mt-4 text-sm text-muted">JPG, PNG or WebP · Max 4 MB</p>
 
       {/* Loading indicator */}
       {isImporting && (
@@ -255,7 +263,6 @@ export default function ProductUpload({
           className="mt-4 flex items-center justify-center gap-2 text-sm text-primary"
         >
           <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />
-
           Importing your product photo...
         </div>
       )}
@@ -264,9 +271,15 @@ export default function ProductUpload({
       {error && (
         <div
           role="alert"
-          className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-600"
+          className="mt-4 rounded-xl border border-danger/60 bg-danger/10 p-4 text-danger"
         >
           {error}
+          <button
+            className="mt-3 block w-full rounded-xl border border-primary p-2 text-primary"
+            onClick={() => fileInput.current?.click()}
+          >
+            Choose another
+          </button>
         </div>
       )}
     </div>
