@@ -27,7 +27,7 @@ export default function HistoryPanel({
 }) {
   const { openProject, clearProject } = useProject();
   const {
-    autosave: { projectId: currentId },
+    autosave: { projectId: currentId, dirty },
   } = usePreview();
 
   // History states
@@ -326,7 +326,12 @@ export default function HistoryPanel({
           {!deleteConfirmationOpen && (
             <button
               type="button"
-              disabled={isDeleting}
+              disabled={isDeleting || dirty}
+              title={
+                dirty
+                  ? "Save your changes before switching projects"
+                  : undefined
+              }
               onClick={(event) => {
                 openProject(
                   version && selected
@@ -338,7 +343,8 @@ export default function HistoryPanel({
               }}
               className="bg-primary text-background transition hover:bg-primary-hover disabled:opacity-50"
             >
-              <Icon name="projects" size={20} /> Open project
+              <Icon name="projects" size={20} />{" "}
+              {dirty ? "Save first" : "Open project"}
             </button>
           )}
 

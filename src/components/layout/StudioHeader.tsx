@@ -84,7 +84,7 @@ export default function StudioHeader({
             <Wordmark />
           </div>
         ) : (
-          <div className="min-w-0">
+          <div className="min-w-0 sm:flex sm:items-center sm:gap-4">
             <p className="truncate text-sm font-semibold sm:text-xl">{title}</p>
             <button
               type="button"
@@ -92,22 +92,24 @@ export default function StudioHeader({
               title="Save on this browser"
               onClick={() => void save(true)}
               className={
-                "block whitespace-nowrap text-[11px] font-medium " +
+                "block whitespace-nowrap text-xs font-medium sm:rounded-full sm:border sm:px-3 sm:py-1 sm:text-sm " +
                 (label === "Saved"
-                  ? "text-primary"
+                  ? "text-primary border-primary/25 sm:bg-primary/10"
                   : label === "Retry save"
-                    ? "text-danger"
-                    : "text-muted")
+                    ? "text-danger border-danger/40 sm:bg-danger/10"
+                    : label === "Unsaved"
+                      ? "text-foreground border-border sm:bg-surface"
+                      : "text-muted border-border")
               }
             >
-              {label === "Saved" ? "✓ " : ""}
+              {label === "Saved" ? "✓ " : label === "Unsaved" ? "● " : ""}
               {label}
             </button>
           </div>
         )}
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         {title &&
           (["undo", "redo"] as const).map((action) => (
             <button

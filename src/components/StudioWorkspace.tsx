@@ -96,7 +96,7 @@ function Workspace({
 
   const [library, setLibrary] = useState(false);
   async function openHistory(asLibrary = false) {
-    if (!(await save())) return;
+    await save();
     setLibrary(asLibrary);
     setIsHistoryOpen(true);
     historyDialogRef.current?.showModal();
@@ -144,8 +144,8 @@ function Workspace({
     handleProductSelection(file);
   }
 
-  async function handleRemove() {
-    if (!(await save())) return;
+  async function handleRemove(discard = false) {
+    if (!discard && !(await save())) return;
     setMobileMode("studio");
     setPreset("");
     clearProject();
@@ -224,6 +224,15 @@ function Workspace({
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {label === "Retry save" && (
+          <div
+            role="alert"
+            className="bg-danger/10 p-2 text-center text-sm text-danger"
+          >
+            Changes unsaved. Check browser storage or free space in Projects,
+            then retry.
+          </div>
+        )}
         {selectedFile && error && (
           <div
             role="alert"
@@ -252,7 +261,7 @@ function Workspace({
                 onFileChange={handleFileChange}
                 onFileSelect={handleProductSelection}
                 onUrlImport={handleProductSelection}
-                onRemove={handleRemove}
+                onRemove={() => void handleRemove()}
               />
               <div className="lg:hidden">
                 <RecentProjects
@@ -321,7 +330,7 @@ function Workspace({
               <VideoCanvas
                 file={selectedFile}
                 previewUrl={previewUrl}
-                onRemove={handleRemove}
+                onRemove={() => void handleRemove()}
               />
             </div>
             <VideoChatPanel selectedFile={selectedFile} />
@@ -340,7 +349,7 @@ function Workspace({
                 previewUrl={previewUrl}
                 fileName={selectedFile.name}
                 onFileChange={handleFileChange}
-                onRemove={handleRemove}
+                onRemove={() => void handleRemove()}
               />
             </div>
             <div
@@ -415,9 +424,11 @@ function Workspace({
             id="new-project-description"
             className="my-5 break-words text-sm leading-6 text-muted"
           >
-            {label === "Sample"
-              ? "Leave this sample and start a new project?"
-              : "Your project will stay saved in this browser."}
+            {label === "Retry save"
+              ? "This browser couldn’t save your last changes. Starting over will discard them."
+              : label === "Sample"
+                ? "Leave this sample and start a new project?"
+                : "Your project will stay saved in this browser."}
           </p>
           <div className="flex gap-3">
             <button className="flex-1 rounded-xl border border-border bg-surface py-3 font-medium hover:bg-surface-hover">
@@ -425,10 +436,10 @@ function Workspace({
             </button>
             <button
               className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-primary py-3 font-semibold text-background hover:bg-primary-hover"
-              onClick={handleRemove}
+              onClick={() => void handleRemove(label === "Retry save")}
             >
               <Icon name="plus" />
-              New project
+              {label === "Retry save" ? "Discard changes" : "New project"}
             </button>
           </div>
         </form>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 type Point = { x: number; y: number };
 const origin = { x: 0, y: 0 };
@@ -32,9 +32,13 @@ export default function ZoomSurface({
   const scale = useRef(zoom);
   const change = useRef(onZoom);
 
-  useEffect(() => {
+  const sync = useRef<() => void>(() => {});
+  useLayoutEffect(() => {
     change.current = onZoom;
     scale.current = zoom;
+    sync.current();
+  }, [zoom, onZoom]);
+  useLayoutEffect(() => {
     const element = root.current!;
     function position(next: Point) {
       const limit = Math.max(0, scale.current - 1) / 2;
@@ -55,7 +59,8 @@ export default function ZoomSurface({
           ")",
       );
     }
-    position(offset.current);
+    sync.current = () => position(offset.current);
+    sync.current();
     const resize = new ResizeObserver(() => position(offset.current));
     resize.observe(element);
     function focusAt(before: Point, after: Point, factor: number) {
@@ -143,7 +148,7 @@ export default function ZoomSurface({
       events.abort();
       resize.disconnect();
     };
-  }, [zoom, onZoom]);
+  }, []);
   return (
     <div
       ref={root}

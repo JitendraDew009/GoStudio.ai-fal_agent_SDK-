@@ -15,8 +15,10 @@ export function useAutosave(
   const { selectedFile, activeProject } = useProject();
   const [message, setMessage] = useState(activeProject?.draft ?? initialPrompt);
   const [identity] = useState(() => ({
-    id: activeProject?.id ?? (selectedFile?crypto.randomUUID():""),
-    createdAt: activeProject?.createdAt ?? (selectedFile?new Date().toISOString():""),
+    id: activeProject?.id ?? (selectedFile ? crypto.randomUUID() : ""),
+    createdAt:
+      activeProject?.createdAt ??
+      (selectedFile ? new Date().toISOString() : ""),
   }));
   const snapshot = useMemo<Conversation | null>(() => {
     if (!selectedFile) return null;
