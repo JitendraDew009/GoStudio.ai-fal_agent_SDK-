@@ -28,6 +28,8 @@
 - Editable preserve-product controls in the creative brief
 - Character-limit feedback in the prompt composer
 - Studio, Chat and Projects mobile navigation verified
+- Welcome and sign-in checked at 320, 375, 390, 430, 768, 1024, 1366, 1440 and 1920 px
+- Dark/light theme switching verified without horizontal overflow
 
 ## Verification
 
