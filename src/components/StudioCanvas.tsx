@@ -10,6 +10,7 @@ import type { GeneratedMedia } from "@/types/generation";
 
 import GenerationGallery from "./GenerationGallery";
 import Icon from "./ui/Icon";
+import ZoomSurface from "./studio/ZoomSurface";
 import ComparisonSlider from "./studio/ComparisonSlider";
 
 type StudioCanvasProps = {
@@ -39,10 +40,11 @@ const views: {
   },
 ];
 
-type ZoomAction = "in" | "out" | "fit";
+type ZoomAction = number | "in" | "out" | "fit";
 function nextZoom(value: number, action: ZoomAction) {
+  if (typeof action === "number") return action;
   if (action === "fit") return 1;
-  return Math.min(2, Math.max(0.75, value + (action === "in" ? 0.25 : -0.25)));
+  return Math.min(4, Math.max(0.75, value + (action === "in" ? 0.25 : -0.25)));
 }
 
 function ZoomControls({
@@ -86,7 +88,7 @@ function ZoomControls({
       <button
         type="button"
         aria-label={"Zoom in" + suffix}
-        disabled={!mixed && value >= 2}
+        disabled={!mixed && value >= 4}
         onClick={() => onChange("in")}
       >
         +
@@ -101,18 +103,21 @@ function ImagePreview({
   label,
   zoom = 1,
   onZoom,
+  showControls = false,
 }: {
   src: string;
   label: string;
   zoom?: number;
-  onZoom?: (action: ZoomAction) => void;
+  showControls?: boolean;
+  onZoom: (action: ZoomAction) => void;
 }) {
   return (
-    <div className="studio-canvas-grid relative min-h-64 min-w-0 flex-1 overflow-hidden rounded-[20px] border border-border">
-      <div
-        className="absolute inset-0 transition-transform duration-200"
-        style={{ transform: `scale(${zoom})` }}
-      >
+    <ZoomSurface
+      zoom={zoom}
+      onZoom={onZoom}
+      className="studio-canvas-grid relative min-h-64 min-w-0 flex-1 overflow-hidden rounded-[20px] border border-border"
+    >
+      <div className="absolute inset-0">
         <Image
           src={src}
           alt={label}
@@ -125,8 +130,10 @@ function ImagePreview({
       <span className="absolute top-4 left-4 rounded-lg border border-border bg-surface/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
         {label}
       </span>
-      {onZoom && <ZoomControls target={label} value={zoom} onChange={onZoom} />}
-    </div>
+      {showControls && (
+        <ZoomControls target={label} value={zoom} onChange={onZoom} />
+      )}
+    </ZoomSurface>
   );
 }
 
@@ -330,6 +337,7 @@ function CanvasContent({
                   generatedUrl={currentImageUrl}
                   generatedLabel={imageLabel}
                   zoom={zoom}
+                  onZoom={updateShared}
                 />
               </div>
             ) : (
@@ -338,6 +346,7 @@ function CanvasContent({
                   src={previewUrl}
                   label="Original"
                   zoom={originalZoom}
+                  showControls
                   onZoom={(action) => updatePane("original", action)}
                 />
 
@@ -345,6 +354,7 @@ function CanvasContent({
                   src={currentImageUrl}
                   label={imageLabel}
                   zoom={generatedZoom}
+                  showControls
                   onZoom={(action) => updatePane("generated", action)}
                 />
               </div>
@@ -352,10 +362,20 @@ function CanvasContent({
           </>
         ) : activeView === "generated" && currentImageUrl ? (
           /* Generated image view */
-          <ImagePreview src={currentImageUrl} label={imageLabel} zoom={zoom} />
+          <ImagePreview
+            src={currentImageUrl}
+            label={imageLabel}
+            zoom={zoom}
+            onZoom={updateShared}
+          />
         ) : (
           /* Original image view */
-          <ImagePreview src={previewUrl} label="Original product" zoom={zoom} />
+          <ImagePreview
+            src={previewUrl}
+            label="Original product"
+            zoom={zoom}
+            onZoom={updateShared}
+          />
         )}
       </div>
 

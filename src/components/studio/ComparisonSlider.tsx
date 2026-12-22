@@ -1,5 +1,6 @@
 "use client";
 
+import ZoomSurface from "./ZoomSurface";
 import Image from "next/image";
 import { useState } from "react";
 
@@ -8,6 +9,7 @@ type ComparisonSliderProps = {
   generatedUrl: string;
   generatedLabel: string;
   zoom: number;
+  onZoom: (value: number) => void;
 };
 
 export default function ComparisonSlider({
@@ -15,19 +17,23 @@ export default function ComparisonSlider({
   generatedUrl,
   generatedLabel,
   zoom,
+  onZoom,
 }: ComparisonSliderProps) {
   const [position, setPosition] = useState(50);
 
   return (
-    <div className="studio-canvas-grid focus-within:ring-2 focus-within:ring-primary relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-[20px] border border-border">
+    <ZoomSurface
+      zoom={zoom}
+      onZoom={onZoom}
+      className="studio-canvas-grid focus-within:ring-2 focus-within:ring-primary relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-[20px] border border-border"
+    >
       <div className="absolute inset-0">
         <Image
           src={originalUrl}
           alt="Original product"
           fill
           unoptimized
-          style={{ transform: "scale(" + zoom + ")" }}
-          className="object-contain transition-transform duration-200"
+          className="object-contain"
         />
       </div>
 
@@ -42,8 +48,7 @@ export default function ComparisonSlider({
           alt={generatedLabel}
           fill
           unoptimized
-          style={{ transform: "scale(" + zoom + ")" }}
-          className="object-contain transition-transform duration-200"
+          className="object-contain"
         />
       </div>
 
@@ -66,6 +71,16 @@ export default function ComparisonSlider({
 
       <input
         type="range"
+        style={{
+          clipPath:
+            zoom > 1
+              ? "inset(0 calc(" +
+                (100 - position) +
+                "% - 22px) 0 calc(" +
+                position +
+                "% - 22px))"
+              : undefined,
+        }}
         min={0}
         max={100}
         value={position}
@@ -73,6 +88,6 @@ export default function ComparisonSlider({
         aria-label="Before and after comparison position"
         className="absolute inset-0 z-20 h-full w-full cursor-ew-resize opacity-0"
       />
-    </div>
+    </ZoomSurface>
   );
 }

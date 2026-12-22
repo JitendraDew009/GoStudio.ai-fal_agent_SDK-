@@ -1,5 +1,4 @@
-import { useEffect, useRef } from "react";
-
+import ReferencePreview from "./ReferencePreview";
 function Thumbnail({
   file,
   onRemove,
@@ -9,23 +8,9 @@ function Thumbnail({
   onRemove: () => void;
   disabled: boolean;
 }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const url = URL.createObjectURL(file);
-    if (ref.current) ref.current.style.backgroundImage = 'url("' + url + '")';
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
   return (
     <div className="relative w-[74px] shrink-0" title={file.name}>
-      <span
-        ref={ref}
-        role="img"
-        aria-label={file.name}
-        className="block h-14 rounded-xl border border-border bg-background bg-contain bg-center bg-no-repeat"
-      />
-      <span className="block truncate text-xs text-muted">
-        {file.name.endsWith(".frames.webp") ? "3 frames" : file.name}
-      </span>
+      <ReferencePreview file={file} compact />
       <button
         type="button"
         disabled={disabled}

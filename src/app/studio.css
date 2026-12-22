@@ -825,3 +825,36 @@
     width: 24vw;
   }
 }
+.zoom-surface {
+  touch-action: none;
+  user-select: none;
+}
+.zoom-surface img {
+  transform: var(--media-transform);
+  pointer-events: none;
+}
+.zoom-surface[data-zoomed="true"] {
+  cursor: grab;
+}
+.zoom-surface[data-dragging="true"][data-zoomed="true"] {
+  cursor: grabbing;
+}
+.reference-viewer[open] {
+  display: flex;
+  flex-direction: column;
+  width: 94vw;
+  height: 92dvh;
+}
+.reference-viewer button {
+  min-width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+}
+.reference-viewer button:hover {
+  background: var(--surface-hover);
+}
+.reference-viewer button:disabled {
+  opacity: 0.4;
+}
