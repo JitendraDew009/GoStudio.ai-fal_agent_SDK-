@@ -23,6 +23,10 @@ import { uploadProductImage } from "@/lib/falStorage";
 import type { Platform } from "@/types/creative";
 import { requireDemoAuth } from "@/lib/demoAuth";
 
+import {
+  getTrackedGenerationCountForOwner,
+} from "@/lib/generationTracker";
+
 const allowedImageTypes = [
   "image/jpeg",
   "image/png",
@@ -244,6 +248,17 @@ export async function POST(request: Request) {
   // Associate generation with browser session
       const ownerId =
         await getOrCreateGenerationSession();
+
+  if (getTrackedGenerationCountForOwner(ownerId) >= 1) {
+    return Response.json(
+      {
+        error:
+          "A paid generation is already active or recently tracked. Wait before starting another.",
+        code: "ACTIVE_GENERATION",
+      },
+      { status: 429 }
+    );
+  }
   // Validate live generation operation ID
 if (
   typeof operationId !== "string" ||

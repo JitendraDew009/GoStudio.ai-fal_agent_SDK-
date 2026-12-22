@@ -3,6 +3,7 @@
 Run:
 
 ```powershell
+npm.cmd test
 npx.cmd tsc --noEmit
 npm.cmd run lint
 npm.cmd run build

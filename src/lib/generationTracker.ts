@@ -109,6 +109,25 @@ export function getTrackedGenerationCount(): number {
   return generations.size;
 }
 
+export function getTrackedGenerationCountForOwner(
+  ownerId: string
+): number {
+  cleanExpiredGenerations();
+
+  let count = 0;
+
+  for (const generation of generations.values()) {
+    if (
+      generation.ownerId === ownerId &&
+      generation.provider === "fal"
+    ) {
+      count += 1;
+    }
+  }
+
+  return count;
+}
+
 // Retrieve an authorized generation provider
 export function getGenerationProvider(
   requestId: string,

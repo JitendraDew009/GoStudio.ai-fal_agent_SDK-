@@ -26,6 +26,7 @@ Working toward a complete, safe Product Studio implementation.
 - Saved perfume replay assets detected but not copied or exposed
 - Project history search and generation counts
 - Terminal generation status handling
+- Offline prompt, model-policy and operation-ID tests
 
 ## In progress
 
