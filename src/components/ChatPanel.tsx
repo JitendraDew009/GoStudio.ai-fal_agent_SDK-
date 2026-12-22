@@ -9,6 +9,7 @@ import { useProject } from "@/context/ProjectContext";
 import type { ConversationMessage } from "@/types/conversation";
 
 import { MAX_REFERENCES } from "@/lib/references";
+import MessageReferences from "./studio/MessageReferences";
 import ReferenceTray from "./studio/ReferenceTray";
 import { prepareReference } from "./studio/prepareReference";
 import ClarificationPanel from "./ClarificationPanel";
@@ -100,6 +101,8 @@ export default function ChatPanel({
   const changedReferences =
     references.length !== (lastRequest?.references?.length ?? 0) ||
     references.some((file, index) => file !== lastRequest?.references?.[index]);
+  const [showReferences, setShowReferences] = useState(false);
+  const lastSent = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
 
   const requestRef = useRef<AbortController | null>(null);
@@ -109,9 +112,18 @@ export default function ChatPanel({
     const container = messagesRef.current;
 
     if (container && (!activeProject || messages !== activeProject.messages)) {
-      container.scrollTop = container.scrollHeight;
+      // A result and review controls can extend well past the latest reply.
+      const sent = lastSent.current;
+      if (sent && lastRequest?.references?.length) {
+        container.scrollTop +=
+          sent.getBoundingClientRect().top -
+          container.getBoundingClientRect().top -
+          12;
+      } else {
+        container.scrollTop = container.scrollHeight;
+      }
     }
-  }, [messages, isLoading, activeProject]);
+  }, [messages, isLoading, activeProject, lastRequest]);
 
   // Cancel pending request on unmount
   useEffect(() => {
@@ -201,6 +213,7 @@ export default function ChatPanel({
 
       setMessages((previous) => [...previous, assistantMessage]);
       setExpanded(false);
+      setShowReferences(false);
     } catch (err) {
       if (controller.signal.aborted) return;
 
@@ -288,6 +301,7 @@ export default function ChatPanel({
         {messages.map((item) => (
           <div
             key={item.id}
+            ref={item === lastRequest ? lastSent : undefined}
             data-role={item.role}
             className={`conversation-row flex ${
               item.role === "user" ? "justify-end" : "justify-start"
@@ -300,6 +314,7 @@ export default function ChatPanel({
                   : "rounded-bl-sm border border-border bg-surface-elevated text-foreground"
               } studio-message-enter`}
             >
+              <MessageReferences files={item.references} />
               <p className="whitespace-pre-wrap break-words">{item.content}</p>
             </div>
           </div>
@@ -411,7 +426,20 @@ export default function ChatPanel({
             e.target.value = "";
           }}
         />
-        {references.length > 0 && (
+        {references.length > 0 && !changedReferences && !isLoading && (
+          <button
+            type="button"
+            aria-expanded={showReferences}
+            className="flex w-fit items-center gap-2 text-xs font-medium text-primary"
+            onClick={() => setShowReferences(!showReferences)}
+          >
+            <Icon name="image" size={16} />
+            {references.length} active reference
+            {references.length === 1 ? "" : "s"} ·{" "}
+            {showReferences ? "Hide" : "Manage"}
+          </button>
+        )}
+        {references.length > 0 && (changedReferences || showReferences) && (
           <ReferenceTray
             files={references}
             disabled={busy}

@@ -160,8 +160,9 @@ export async function POST(request: Request) {
 
       return Response.json({
         role: "assistant",
-        message: assistantMessage + (references.length ? " Mock mode received "+references.length+(references.length===1?" reference.":" references.")+" Live editing can use them." : ""),
+        message: assistantMessage + (references.length ? " Mock mode received " + references.length + (references.length === 1 ? " reference." : " references.") + " Visual analysis is off." : ""),
         image: imageInfo,
+        references: references.map(({name,type,size})=>({name,type,size})),
         provider: "mock",
         mock: true,
       });

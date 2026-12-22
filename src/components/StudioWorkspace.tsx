@@ -44,6 +44,7 @@ export default function StudioWorkspace() {
     clearProject,
   } = useProject();
 
+  const newProjectDialog = useRef<HTMLDialogElement>(null);
   const videoDialog = useRef<HTMLDialogElement>(null);
   const [preset, setPreset] = useState("");
   const [error, setError] = useState("");
@@ -85,9 +86,7 @@ export default function StudioWorkspace() {
       return;
     }
 
-    if (window.confirm("Start a new project? Unsaved changes will be lost.")) {
-      handleRemove();
-    }
+    newProjectDialog.current?.showModal();
   }
 
   function handleProductSelection(file: File) {
@@ -379,6 +378,48 @@ export default function StudioWorkspace() {
         </nav>
       )}
 
+      <dialog
+        ref={newProjectDialog}
+        aria-labelledby="new-project-title"
+        aria-describedby="new-project-description"
+        className="m-auto w-[min(92vw,440px)] rounded-3xl border border-border bg-sidebar p-6 text-foreground shadow-2xl backdrop:bg-black/65 backdrop:backdrop-blur-sm"
+      >
+        <form method="dialog">
+          <div className="flex items-center gap-3">
+            <span className="rounded-xl bg-primary/10 p-2.5 text-primary">
+              <Icon name="projects" size={24} />
+            </span>
+            <h2
+              id="new-project-title"
+              className="text-xl font-semibold tracking-tight"
+            >
+              Start a new project?
+            </h2>
+          </div>
+          <p
+            id="new-project-description"
+            className="my-5 break-words text-sm leading-6 text-muted"
+          >
+            Unsaved changes to{" "}
+            <strong className="font-medium text-foreground">
+              {projectTitle}
+            </strong>{" "}
+            will be lost. Saved projects will stay on this device.
+          </p>
+          <div className="flex gap-3">
+            <button className="flex-1 rounded-xl border border-border bg-surface py-3 font-medium hover:bg-surface-hover">
+              Cancel
+            </button>
+            <button
+              className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-primary py-3 font-semibold text-background hover:bg-primary-hover"
+              onClick={handleRemove}
+            >
+              <Icon name="plus" />
+              New project
+            </button>
+          </div>
+        </form>
+      </dialog>
       {renderHistory()}
     </div>
   );

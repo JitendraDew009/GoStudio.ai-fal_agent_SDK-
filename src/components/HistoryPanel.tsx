@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import MessageReferences from "./studio/MessageReferences";
+import Icon from "./ui/Icon";
 import { useEffect, useState } from "react";
 
 import {
@@ -316,32 +318,33 @@ export default function HistoryPanel({
           Saved locally · {conversation.productImage.name}
         </p>
         <div className="project-actions">
-          {/* Continue editing */}
-          <button
-            type="button"
-            disabled={isDeleting}
-            onClick={(event) => {
-              if (
-                selectedFile &&
-                !window.confirm(
-                  "Open saved project? Unsaved changes in the current workspace will be lost.",
-                )
-              ) {
-                return;
-              }
+          {!deleteConfirmationOpen && (
+            <button
+              type="button"
+              disabled={isDeleting}
+              onClick={(event) => {
+                if (
+                  selectedFile &&
+                  !window.confirm(
+                    "Open saved project? Unsaved changes in the current workspace will be lost.",
+                  )
+                ) {
+                  return;
+                }
 
-              openProject(
-                selected
-                  ? { ...conversation, selectedGenerationId: selected.id }
-                  : conversation,
-              );
+                openProject(
+                  selected
+                    ? { ...conversation, selectedGenerationId: selected.id }
+                    : conversation,
+                );
 
-              event.currentTarget.closest("dialog")?.close();
-            }}
-            className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Open project →
-          </button>
+                event.currentTarget.closest("dialog")?.close();
+              }}
+              className="bg-primary text-background transition hover:bg-primary-hover disabled:opacity-50"
+            >
+              <Icon name="projects" size={20} /> Open project
+            </button>
+          )}
 
           {/* Delete project */}
           {deleteConfirmationOpen ? (
@@ -381,9 +384,9 @@ export default function HistoryPanel({
               type="button"
               onClick={() => setDeleteConfirmationOpen(true)}
               disabled={isDeleting}
-              className="w-full rounded-xl border border-danger/30 bg-danger/10 px-5 py-3 text-sm font-medium text-danger transition hover:bg-danger/15 disabled:cursor-not-allowed disabled:opacity-50"
+              className="border border-border bg-surface text-foreground transition hover:border-danger/60 hover:bg-danger/10 hover:text-danger disabled:opacity-50"
             >
-              Delete project
+              <Icon name="trash" size={19} /> Delete project
             </button>
           )}
         </div>
@@ -452,6 +455,7 @@ export default function HistoryPanel({
                     </p>
                   )}
 
+                  <MessageReferences files={message.references} />
                   <p className="whitespace-pre-wrap break-words">
                     {message.content}
                   </p>
