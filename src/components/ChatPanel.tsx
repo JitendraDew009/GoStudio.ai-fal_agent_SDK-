@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo,useEffect, useRef, useState } from "react";
+import { useMemo, useEffect, useRef, useState } from "react";
 
 import Image from "next/image";
 import { usePreview } from "@/context/PreviewContext";
@@ -16,7 +16,6 @@ import ClarificationPanel from "./ClarificationPanel";
 import Icon from "./ui/Icon";
 
 type ChatPanelProps = {
-  initialPrompt: string;
   selectedFile: File;
 };
 
@@ -41,10 +40,7 @@ const suggestions = [
   },
 ];
 
-export default function ChatPanel({
-  selectedFile,
-  initialPrompt,
-}: ChatPanelProps) {
+export default function ChatPanel({ selectedFile }: ChatPanelProps) {
   const { activeProject, previewUrl } = useProject();
   const { generatedUrl, generatedMedia, selectedMediaId, status } =
     usePreview();
@@ -53,7 +49,9 @@ export default function ChatPanel({
   );
 
   // Chat states
-  const [message, setMessage] = useState(initialPrompt);
+  const {
+    autosave: { message, setMessage },
+  } = usePreview();
 
   const {
     edit,
@@ -65,7 +63,10 @@ export default function ChatPanel({
     confirming,
   } = usePreview();
   const { references, falConversationId } = current;
-  const messages = useMemo(()=>pending ? [...current.messages, pending] : current.messages,[pending,current.messages]);
+  const messages = useMemo(
+    () => (pending ? [...current.messages, pending] : current.messages),
+    [pending, current.messages],
+  );
   const isLoading = !!pending;
   const [error, setError] = useState("");
   function setReferences(fn: (prev: File[]) => File[]) {
@@ -346,7 +347,6 @@ export default function ChatPanel({
             prompt={messages[0].content}
             selectedFile={selectedFile}
             messages={messages}
-            falConversationId={falConversationId}
           />
         )}
       </div>

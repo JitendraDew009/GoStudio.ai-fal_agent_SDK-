@@ -42,16 +42,10 @@ type ProjectContextType = {
   clearProject: () => void;
 };
 
-const ProjectContext =
-  createContext<ProjectContextType | null>(null);
+const ProjectContext = createContext<ProjectContextType | null>(null);
 
-export function ProjectProvider({
-  children,
-}: {
-  children: ReactNode;
-}) {
-  const [session, setSession] =
-    useState<ProjectSession | null>(null);
+export function ProjectProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<ProjectSession | null>(null);
 
   // Release unused object URLs
   useEffect(() => {
@@ -60,33 +54,30 @@ export function ProjectProvider({
     return () => {
       URL.revokeObjectURL(session.previewUrl);
 
-      if (
-        session.restoredMediaUrl &&
-        session.restoredMedia?.blob
-      ) {
-        URL.revokeObjectURL(
-          session.restoredMediaUrl
-        );
+      if (session.restoredMediaUrl && session.restoredMedia?.blob) {
+        URL.revokeObjectURL(session.restoredMediaUrl);
       }
     };
   }, [session]);
 
   // Restore a saved project
   function openProject(project: Conversation) {
-    const generatedMedia =
-      project.generatedMedia ?? [];
+    const generatedMedia = project.generatedMedia ?? [];
 
     const selectedImage =
-      generatedMedia.find(
-        (media) =>
-          media.id === project.selectedGenerationId
-      ) ??
-      [...generatedMedia].reverse().find(
-        (media) =>
-          media.type === "image" &&
-          media.blob instanceof Blob &&
-          media.blob.size > 0
-      );
+      project.selectedGenerationId === null
+        ? undefined
+        : (generatedMedia.find(
+            (media) => media.id === project.selectedGenerationId,
+          ) ??
+          [...generatedMedia]
+            .reverse()
+            .find(
+              (media) =>
+                media.type === "image" &&
+                media.blob instanceof Blob &&
+                media.blob.size > 0,
+            ));
 
     // Create a fresh preview URL from stored Blob
     const restoredMediaUrl = selectedImage?.blob
@@ -96,9 +87,7 @@ export function ProjectProvider({
     setSession({
       file: project.productImage,
 
-      previewUrl: URL.createObjectURL(
-        project.productImage
-      ),
+      previewUrl: URL.createObjectURL(project.productImage),
 
       project,
 
@@ -131,20 +120,15 @@ export function ProjectProvider({
   return (
     <ProjectContext.Provider
       value={{
-        activeProject:
-          session?.project ?? null,
+        activeProject: session?.project ?? null,
 
-        selectedFile:
-          session?.file ?? null,
+        selectedFile: session?.file ?? null,
 
-        previewUrl:
-          session?.previewUrl ?? null,
+        previewUrl: session?.previewUrl ?? null,
 
-        restoredMedia:
-          session?.restoredMedia ?? null,
+        restoredMedia: session?.restoredMedia ?? null,
 
-        restoredMediaUrl:
-          session?.restoredMediaUrl ?? null,
+        restoredMediaUrl: session?.restoredMediaUrl ?? null,
 
         openProject,
 
@@ -162,9 +146,7 @@ export function useProject() {
   const context = useContext(ProjectContext);
 
   if (!context) {
-    throw new Error(
-      "useProject must be used inside ProjectProvider"
-    );
+    throw new Error("useProject must be used inside ProjectProvider");
   }
 
   return context;

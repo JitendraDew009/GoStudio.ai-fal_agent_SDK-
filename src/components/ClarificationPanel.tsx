@@ -1,6 +1,7 @@
 "use client";
 import { usePreview } from "@/context/PreviewContext";
 import Image from "next/image";
+import { resolveBrief } from "@/lib/resolveBrief";
 import SaveProjectButton from "./SaveProjectButton";
 import { useProject } from "@/context/ProjectContext";
 import type { GenerationState } from "@/types/generation";
@@ -21,7 +22,6 @@ type ClarificationPanelProps = {
   prompt: string;
   selectedFile: File;
   messages: ConversationMessage[];
-  falConversationId?: string | null;
 };
 
 export default function ClarificationPanel({
@@ -29,7 +29,6 @@ export default function ClarificationPanel({
   prompt,
   selectedFile,
   messages,
-  falConversationId,
 }: ClarificationPanelProps) {
   // Creative brief state
   const { previewUrl } = useProject();
@@ -48,30 +47,7 @@ export default function ClarificationPanel({
       confirmed: false,
     });
   }
-  const conversationText = messages
-    .filter((item) => item.role === "user")
-    .map((item) => item.content)
-    .join("\n")
-    .toLowerCase();
-
-  const brief: CreativeBrief = {
-    ...briefState,
-    platform: conversationText.includes("instagram")
-      ? "Instagram"
-      : conversationText.includes("marketplace")
-        ? "Marketplace"
-        : conversationText.includes("website")
-          ? "Website"
-          : briefState.platform,
-    style: conversationText.includes("premium")
-      ? "Premium"
-      : conversationText.includes("lifestyle")
-        ? "Lifestyle"
-        : conversationText.includes("minimal")
-          ? "Minimal"
-          : briefState.style,
-  };
-
+  const brief = resolveBrief(briefState, messages);
   const [transient, dispatch] = useReducer(
     generationReducer,
     initialGenerationState,
@@ -396,15 +372,7 @@ export default function ClarificationPanel({
             Edit preferences
           </button>
         </details>
-        {generation.status === "ready" && (
-          <SaveProjectButton
-            selectedFile={selectedFile}
-            messages={messages}
-            brief={brief}
-            generationPrompt={effectiveGenerationPrompt}
-            falConversationId={falConversationId}
-          />
-        )}
+        {generation.status === "ready" && <SaveProjectButton />}
       </>
     );
   }

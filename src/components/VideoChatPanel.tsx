@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo,useEffect, useRef, useState } from "react";
+import { useMemo, useEffect, useRef } from "react";
 
 import type { ConversationMessage } from "@/types/conversation";
 
@@ -8,7 +8,7 @@ type VideoChatPanelProps = {
   selectedFile: File;
 };
 import { usePreview } from "@/context/PreviewContext";
-import SaveVideoProjectButton from "./SaveVideoProjectButton";
+import SaveProjectButton from "./SaveProjectButton";
 
 const suggestions = [
   {
@@ -38,10 +38,15 @@ const suggestions = [
 ];
 
 export default function VideoChatPanel({ selectedFile }: VideoChatPanelProps) {
-  const [message, setMessage] = useState("");
+  const {
+    autosave: { message, setMessage },
+  } = usePreview();
 
   const { current, pending, setPending, edit } = usePreview();
-  const messages = useMemo(()=>pending ? [...current.messages, pending] : current.messages,[pending,current.messages]);
+  const messages = useMemo(
+    () => (pending ? [...current.messages, pending] : current.messages),
+    [pending, current.messages],
+  );
   const isLoading = !!pending;
   const messagesRef = useRef<HTMLDivElement>(null);
 
@@ -224,11 +229,7 @@ export default function VideoChatPanel({ selectedFile }: VideoChatPanelProps) {
                 Your instructions are ready for review. Add another message to
                 refine them.
               </p>
-              <SaveVideoProjectButton
-                selectedFile={selectedFile}
-                messages={messages}
-                isLoading={isLoading}
-              />
+              <SaveProjectButton />
             </div>
           </div>
         )}

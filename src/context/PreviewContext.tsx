@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { useAutosave } from "./useAutosave";
 import { useEdits } from "./useEdits";
 import { useProject } from "@/context/ProjectContext";
 
@@ -17,6 +18,7 @@ import type { GeneratedMedia } from "@/types/generation";
 type PreviewStatus = "idle" | "generating" | "completed" | "failed";
 
 type PreviewContextType = ReturnType<typeof useEdits> & {
+  autosave: ReturnType<typeof useAutosave>;
   generatedUrl: string | null;
 
   generatedMedia: GeneratedMedia[];
@@ -40,7 +42,13 @@ type PreviewContextType = ReturnType<typeof useEdits> & {
 
 const PreviewContext = createContext<PreviewContextType | null>(null);
 
-export function PreviewProvider({ children }: { children: ReactNode }) {
+export function PreviewProvider({
+  children,
+  initialPrompt,
+}: {
+  children: ReactNode;
+  initialPrompt: string;
+}) {
   const { activeProject, restoredMediaUrl, restoredMedia } = useProject();
 
   // Restore generated media history
@@ -66,6 +74,7 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
     edit,
     current: { selectedMediaId },
   } = edits;
+  const autosave = useAutosave(edits.current, generatedMedia, initialPrompt);
   function travel(direction: "undo" | "redo") {
     const target = direction === "undo" ? edits.undo : edits.redo;
     if (!target) return;
@@ -142,6 +151,7 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
     <PreviewContext.Provider
       value={{
         ...edits,
+        autosave,
         travel,
         generatedUrl,
         generatedMedia,

@@ -10,6 +10,7 @@ import {
   deleteConversation,
 } from "@/lib/conversationService";
 
+import { usePreview } from "@/context/PreviewContext";
 import { useProject } from "@/context/ProjectContext";
 import type { Conversation } from "@/types/conversation";
 
@@ -24,7 +25,10 @@ export default function HistoryPanel({
 }: {
   library?: boolean;
 }) {
-  const { openProject, selectedFile } = useProject();
+  const { openProject, clearProject } = useProject();
+  const {
+    autosave: { projectId: currentId },
+  } = usePreview();
 
   // History states
   const [projects, setProjects] = useState<HistoryProject[]>([]);
@@ -108,6 +112,7 @@ export default function HistoryPanel({
 
     try {
       await deleteConversation(projectId);
+      if (projectId === currentId) clearProject();
 
       setProjects((previous) =>
         previous.filter((project) => project.conversation.id !== projectId),
@@ -323,17 +328,8 @@ export default function HistoryPanel({
               type="button"
               disabled={isDeleting}
               onClick={(event) => {
-                if (
-                  selectedFile &&
-                  !window.confirm(
-                    "Open saved project? Unsaved changes in the current workspace will be lost.",
-                  )
-                ) {
-                  return;
-                }
-
                 openProject(
-                  selected
+                  version && selected
                     ? { ...conversation, selectedGenerationId: selected.id }
                     : conversation,
                 );

@@ -12,6 +12,12 @@ export default function RecentProjects({
   onOpen: (project: Conversation) => void;
   onViewAll: () => void;
 }) {
+  const [revision, refresh] = useState(0);
+  useEffect(() => {
+    const reload = () => refresh((v) => v + 1);
+    window.addEventListener("studio-saved", reload);
+    return () => window.removeEventListener("studio-saved", reload);
+  }, []);
   const [items, setItems] = useState<Recent[]>([]);
   useEffect(() => {
     let active = true;
@@ -38,7 +44,7 @@ export default function RecentProjects({
       active = false;
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, []);
+  }, [revision]);
   if (!items.length) return null;
   return (
     <div className="recent-projects">

@@ -13,6 +13,9 @@ export type ConversationMessage = {
 };
 
 export type Conversation = {
+  draft?: string;
+  draftReferences?: File[];
+  sample?: boolean;
   // Local project identity
   id: string;
   title: string;

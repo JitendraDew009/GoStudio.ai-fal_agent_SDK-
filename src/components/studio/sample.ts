@@ -12,6 +12,7 @@ export async function sampleProject(): Promise<Conversation> {
   const prompt = "Create a premium perfume ad for Instagram.";
   return {
     id: crypto.randomUUID(),
+    sample: true,
     title: "Azeel — Golden Hour",
     createdAt,
     updatedAt: createdAt,

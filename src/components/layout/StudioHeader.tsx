@@ -22,7 +22,12 @@ export default function StudioHeader({
   title,
   onOpenProjects,
 }: StudioHeaderProps) {
-  const { travel, canUndo, canRedo } = usePreview();
+  const {
+    autosave: { save, label },
+    travel,
+    canUndo,
+    canRedo,
+  } = usePreview();
   useEffect(() => {
     function keydown(e: KeyboardEvent) {
       if (
@@ -57,6 +62,7 @@ export default function StudioHeader({
       .toUpperCase() || "JD";
 
   async function logout() {
+    if (!(await save())) return;
     await fetch("/api/auth/logout", { method: "POST" });
     router.replace("/login");
     router.refresh();
@@ -80,6 +86,23 @@ export default function StudioHeader({
         ) : (
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold sm:text-xl">{title}</p>
+            <button
+              type="button"
+              aria-live="polite"
+              title="Save on this browser"
+              onClick={() => void save(true)}
+              className={
+                "block whitespace-nowrap text-[11px] font-medium " +
+                (label === "Saved"
+                  ? "text-primary"
+                  : label === "Retry save"
+                    ? "text-danger"
+                    : "text-muted")
+              }
+            >
+              {label === "Saved" ? "✓ " : ""}
+              {label}
+            </button>
           </div>
         )}
       </div>

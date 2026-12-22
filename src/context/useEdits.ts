@@ -26,7 +26,9 @@ export function useEdits(
     current: {
       messages: project?.messages ?? [],
       references:
-        project?.messages.findLast((m) => m.role === "user")?.references ?? [],
+        project?.draftReferences ??
+        project?.messages.findLast((m) => m.role === "user")?.references ??
+        [],
       briefState: project?.brief ?? initialCreativeBrief,
       confirmed: !!project?.generationPrompt,
       selectedMediaId: initialId,
@@ -58,7 +60,8 @@ export function useEdits(
     if (!target) return;
     // A remote thread cannot be rewound. Fork the next submission after an undo.
     const next =
-      direction === "undo" && (target.messages !== current.messages || !current.falConversationId)
+      direction === "undo" &&
+      (target.messages !== current.messages || !current.falConversationId)
         ? { ...target, falConversationId: null }
         : target;
     setHistory(
