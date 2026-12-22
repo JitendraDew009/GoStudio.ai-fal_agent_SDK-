@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 
-import { useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import { usePreview } from "@/context/PreviewContext";
 
@@ -178,6 +178,39 @@ function CanvasContent({
   const originalZoom = separate?.original ?? zoom;
   const generatedZoom = separate?.generated ?? zoom;
   const canvasRef = useRef<HTMLElement>(null);
+
+  // Keep all zoom groups in sync without re-rendering on every pointer move.
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    let timer: number;
+    function reveal() {
+      delete canvas.dataset.zoomIdle;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        canvas.dataset.zoomIdle = "true";
+      }, 1500);
+    }
+    const events = new AbortController();
+    for (const type of [
+      "pointermove",
+      "pointerdown",
+      "pointerup",
+      "wheel",
+      "keydown",
+      "focusin",
+    ]) {
+      canvas.addEventListener(type, reveal, {
+        passive: true,
+        capture: true,
+        signal: events.signal,
+      });
+    }
+    reveal();
+    return () => {
+      events.abort();
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   // Get locally available images
   const images = generatedMedia.filter(
