@@ -19,6 +19,9 @@
 - Mobile browser smoke check completed at 390 x 844
 - Mock generation workflow completed without paid API calls
 - No horizontal document overflow in tested desktop/mobile renders
+- Public welcome page redesigned with responsive workflow and examples
+- Split-screen sign-in redesigned with accessible password visibility
+- No registration or password-recovery functionality was introduced
 
 ## Verification
 
