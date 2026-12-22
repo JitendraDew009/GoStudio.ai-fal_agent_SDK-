@@ -368,7 +368,7 @@ export default function LiveGenerationButton({
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border border-primary/20 bg-primary/5 p-5">
+    <div className="space-y-4 rounded-2xl border border-border bg-surface-elevated p-4">
 
       {/* AI generation header */}
       <div className="flex items-center justify-between gap-3">
@@ -493,7 +493,7 @@ export default function LiveGenerationButton({
           type="button"
           onClick={handleGenerate}
           disabled={status === "generating"}
-          className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
         >
           {error
             ? "Retry or resume generation"

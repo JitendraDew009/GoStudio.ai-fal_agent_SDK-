@@ -1,0 +1,28 @@
+# UI Redesign Status
+
+## Completed
+
+- Centralized dark and light semantic design tokens
+- Locally hosted Geist typography
+- Hydration-safe theme and sidebar preferences
+- Premium creative editor shell
+- Collapsible desktop navigation
+- Dark product upload empty state
+- Responsive canvas and assistant grid
+- Canvas zoom controls and dotted workspace
+- Mobile Studio, Chat and Projects navigation
+- Redesigned login screen
+- Premium prompt composer
+- Mock/live generation disclosure refinements
+- Reduced-motion support and accessible focus styles
+- Desktop browser smoke check completed at 1440 x 900
+- Mobile browser smoke check completed at 390 x 844
+- Mock generation workflow completed without paid API calls
+- No horizontal document overflow in tested desktop/mobile renders
+
+## Verification
+
+- TypeScript and ESLint pass
+- Production build passes
+- Desktop and mobile browser smoke checks completed
+- No paid generation calls performed

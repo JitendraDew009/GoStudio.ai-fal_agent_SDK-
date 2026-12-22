@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Icon from "@/components/ui/Icon";
 
 import {
   useEffect,
@@ -20,6 +21,7 @@ type ProductUploadProps = {
   ) => void;
   onUrlImport: (file: File) => void;
   onRemove: () => void;
+  onFileSelect?: (file: File) => void;
 };
 
 export default function ProductUpload({
@@ -29,6 +31,7 @@ export default function ProductUpload({
   onFileChange,
   onUrlImport,
   onRemove,
+  onFileSelect,
 }: ProductUploadProps) {
   const [imageUrl, setImageUrl] = useState("");
 
@@ -36,6 +39,7 @@ export default function ProductUpload({
     useState(false);
 
   const [urlError, setUrlError] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
 
   const controllerRef =
     useRef<AbortController | null>(null);
@@ -95,16 +99,37 @@ export default function ProductUpload({
   }
 
   return (
-    <div className="mt-10 w-full max-w-xl rounded-2xl border-2 border-dashed border-border bg-surface p-6 text-center sm:p-8">
+    <div
+      onDragEnter={(event) => {
+        event.preventDefault();
+        setIsDragging(true);
+      }}
+      onDragOver={(event) => event.preventDefault()}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+          setIsDragging(false);
+        }
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setIsDragging(false);
+        const file = event.dataTransfer.files?.[0];
+        if (file) {
+          setUrlError("");
+          onFileSelect?.(file);
+        }
+      }}
+      className={`w-full rounded-[24px] border border-dashed p-5 text-center transition sm:p-7 ${
+        isDragging
+          ? "border-primary bg-primary/5"
+          : "border-border bg-surface"
+      }`}
+    >
 
       {/* Image preview */}
       {previewUrl && selectedFile ? (
         <>
-          <p className="mb-4 text-sm font-medium text-primary">
-            Original photo
-          </p>
-
-          <div className="relative h-64 w-full overflow-hidden rounded-xl bg-background">
+          <div className="relative mx-auto h-52 w-full overflow-hidden rounded-2xl bg-background sm:h-64">
             <Image
               src={previewUrl}
               alt="Selected product"
@@ -114,7 +139,7 @@ export default function ProductUpload({
             />
           </div>
 
-          <p className="mt-4 break-all text-sm text-muted">
+          <p className="mt-3 break-all text-xs text-muted">
             {selectedFile.name}
           </p>
         </>
@@ -123,9 +148,9 @@ export default function ProductUpload({
           {/* Upload icon */}
           <div
             aria-hidden="true"
-            className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-3xl text-primary"
+            className="primary-gradient mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl text-[#07120f]"
           >
-            ↑
+            <Icon name="upload" size={25} />
           </div>
 
           <h2 className="text-xl font-semibold">
@@ -142,12 +167,13 @@ export default function ProductUpload({
       {/* Local file upload */}
       <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
         <label
-          className={`rounded-xl bg-primary px-6 py-3 text-sm font-medium text-white transition focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-4 ${
+          className={`flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-4 ${
             isImporting
               ? "cursor-not-allowed opacity-50"
               : "cursor-pointer hover:opacity-90"
           }`}
         >
+          <Icon name="image" size={17} />
           {selectedFile
             ? "Change photo"
             : "Choose photo"}
@@ -169,7 +195,7 @@ export default function ProductUpload({
             type="button"
             onClick={onRemove}
             disabled={isImporting}
-            className="rounded-xl border border-border px-6 py-3 text-sm font-medium transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+            className="min-h-11 rounded-xl border border-border px-5 text-sm font-medium text-danger transition hover:bg-danger/10 disabled:opacity-50"
           >
             Remove
           </button>
@@ -221,7 +247,7 @@ export default function ProductUpload({
             disabled={
               !imageUrl.trim() || isImporting
             }
-            className="shrink-0 rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-surface-elevated px-5 text-sm font-medium transition hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {isImporting
               ? "Importing..."

@@ -9,6 +9,7 @@ import type {
 } from "@/types/conversation";
 
 import ClarificationPanel from "./ClarificationPanel";
+import Icon from "./ui/Icon";
 
 type ChatPanelProps = {
   selectedFile: File;
@@ -207,23 +208,27 @@ export default function ChatPanel({
   }
 
   return (
-    <aside className="flex min-h-0 min-w-0 flex-col border-t border-border bg-surface p-6 lg:border-t-0 lg:border-l lg:p-8">
+    <aside className="flex min-h-[480px] min-w-0 flex-col border-t border-border bg-sidebar lg:min-h-0 lg:border-t-0 lg:border-l">
 
       {/* Chat header */}
-      <div>
-        <h2 className="text-xl font-semibold tracking-tight">
-          Creative assistant
-        </h2>
-
-        <p className="mt-2 text-sm leading-6 text-muted">
-          What would you like to create with your product?
-        </p>
+      <div className="flex h-16 items-center gap-3 border-b border-border px-5">
+        <div className="brand-mark flex h-9 w-9 items-center justify-center rounded-xl text-background">
+          <Icon name="sparkles" size={17} />
+        </div>
+        <div>
+          <h2 className="text-[15px] font-semibold tracking-tight">
+            Creative assistant
+          </h2>
+          <p className="mt-0.5 text-[11px] text-muted">
+            Product-aware AI
+          </p>
+        </div>
       </div>
 
       {/* Suggestions and conversation */}
       <div
         ref={messagesRef}
-        className="mt-8 min-h-0 flex-1 space-y-4 overflow-y-auto"
+        className="soft-scrollbar mt-0 min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5"
       >
         {/* Suggested prompts */}
         {messages.length === 0 && (
@@ -235,7 +240,7 @@ export default function ChatPanel({
                 onClick={() =>
                   setMessage(suggestion.prompt)
                 }
-                className="w-full rounded-xl border border-border p-4 text-left transition hover:border-primary hover:bg-primary/5"
+                className="w-full rounded-2xl border border-border bg-surface p-4 text-left transition hover:border-primary/40 hover:bg-surface-elevated"
               >
                 <p className="text-sm font-medium">
                   {suggestion.title}
@@ -262,18 +267,10 @@ export default function ChatPanel({
             <div
               className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-5 ${
                 item.role === "user"
-                  ? "rounded-br-sm bg-primary text-white"
-                  : "rounded-bl-sm bg-background text-foreground"
-              }`}
+                  ? "rounded-br-sm bg-primary text-[#07120f]"
+                  : "rounded-bl-sm border border-border bg-surface-elevated text-foreground"
+              } studio-message-enter`}
             >
-              {item.role === "assistant" && (
-                <p className="mb-1 text-xs font-medium text-muted">
-                  {item.falResponseId
-                    ? "Assistant · fal"
-                    : "Assistant · Mock"}
-                </p>
-              )}
-
               <p className="whitespace-pre-wrap break-words">
                 {item.content}
               </p>
@@ -317,7 +314,7 @@ export default function ChatPanel({
       {/* Message composer */}
       <form
         onSubmit={handleSubmit}
-        className="mt-6 rounded-2xl border border-border bg-surface p-4 transition focus-within:border-primary"
+        className="m-4 mt-0 rounded-2xl border border-border bg-surface p-3 transition focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/10"
       >
         <textarea
           value={message}
@@ -327,24 +324,45 @@ export default function ChatPanel({
           placeholder="Describe your idea..."
           aria-label="Describe your advertisement"
           disabled={isLoading}
-          rows={3}
-          className="w-full resize-none bg-transparent text-sm leading-6 outline-none placeholder:text-muted disabled:opacity-60"
+          rows={2}
+          maxLength={10000}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+          className="soft-scrollbar max-h-28 w-full resize-none bg-transparent text-sm leading-6 outline-none placeholder:text-muted disabled:opacity-60"
         />
 
         <div className="mt-3 flex items-center justify-between gap-3">
-          <span
-            title={selectedFile.name}
-            className="min-w-0 truncate text-xs text-muted"
-          >
-            {selectedFile.name}
-          </span>
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-elevated text-primary">
+              <Icon name="image" size={15} />
+            </span>
+            <span
+              title={selectedFile.name}
+              className="max-w-32 truncate text-xs text-muted"
+            >
+              {selectedFile.name}
+            </span>
+          </div>
 
           <button
             type="submit"
             disabled={!message.trim() || isLoading}
-            className="shrink-0 rounded-lg bg-primary px-5 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label="Send message"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {isLoading ? "Sending..." : "Send ↑"}
+            {isLoading ? (
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#07120f]/30 border-t-[#07120f]" />
+            ) : (
+              <Icon name="back" size={18} className="rotate-180" />
+            )}
           </button>
         </div>
       </form>

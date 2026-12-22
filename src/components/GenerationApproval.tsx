@@ -346,7 +346,7 @@ export default function GenerationApproval({
   }
 
   return (
-    <div className="mt-5 space-y-4 border-t border-border pt-5">
+    <div className="mt-4 space-y-3">
       {/* Generation history */}
       {generatedMedia.length > 0 && (
         <div className="rounded-xl border border-border bg-background p-4">
@@ -383,7 +383,7 @@ export default function GenerationApproval({
               isGenerating ||
               !generationPrompt.trim()
             }
-            className="mt-4 w-full rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-4 h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             Approve generation
           </button>
@@ -393,7 +393,7 @@ export default function GenerationApproval({
       {/* Approved state */}
       {isApproved && (
         <>
-          <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+          <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
             <p className="text-sm font-semibold text-primary">
               ✓ Generation approved
             </p>
@@ -414,8 +414,8 @@ export default function GenerationApproval({
           )}
 
           {/* Mock mode disclosure */}
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-            <p className="text-xs leading-5 text-amber-800">
+          <div className="rounded-xl border border-warning/20 bg-warning/10 p-3">
+            <p className="text-xs leading-5 text-warning">
               Mock mode · The server validates your request.
               Your browser creates the preview locally.
               AI generation is disabled.
@@ -489,7 +489,7 @@ export default function GenerationApproval({
               <button
                 type="button"
                 onClick={handleGenerate}
-                className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90"
+                className="h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover"
               >
                 {error
                   ? "Try again"

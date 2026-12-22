@@ -207,8 +207,8 @@ const effectiveGenerationPrompt =
   // Completed preferences
   if (isBriefComplete(brief)) {
     return (
-      <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5">
-        <p className="text-sm font-semibold text-primary">
+      <div className="rounded-2xl border border-border bg-surface p-4">
+        <p className="text-sm font-semibold text-foreground">
           {generation.status === "ready"
             ? "✓ Creative brief confirmed"
             : "Creative brief"}
@@ -255,7 +255,7 @@ const effectiveGenerationPrompt =
             type="button"
             onClick={handleConfirm}
             disabled={isPreparing}
-            className="mt-6 w-full rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-5 h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isPreparing
               ? "Preparing instructions..."
@@ -267,7 +267,7 @@ const effectiveGenerationPrompt =
 
         {/* Ready state */}
         {generation.status === "ready" && (
-          <div className="mt-5 rounded-xl border border-primary/20 bg-surface p-4">
+          <div className="mt-4 rounded-2xl border border-border bg-surface-elevated p-4">
             <div
               role="status"
               className="flex items-center gap-2"
@@ -299,7 +299,7 @@ const effectiveGenerationPrompt =
 
             {/* Conversation refinements */}
 {refinements.length > 0 && (
-  <div className="mt-5 rounded-xl border border-primary/20 bg-primary/5 p-4">
+  <div className="mt-4 rounded-2xl border border-border bg-surface p-4">
     <div className="flex items-center justify-between gap-3">
       <h4 className="text-sm font-semibold text-primary">
         Creative refinements
@@ -380,7 +380,7 @@ const effectiveGenerationPrompt =
 
   // Interactive clarification questions
   return (
-    <div className="rounded-2xl border border-border bg-background p-5">
+    <div className="rounded-2xl border border-border bg-surface p-4">
       <p className="mb-2 text-xs font-medium text-primary">
         Creative preferences
       </p>

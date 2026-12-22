@@ -1,28 +1,159 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f7f7f2;
-  --foreground: #20221f;
-  --primary: #246b50;
-  --surface: #ffffff;
-  --border: #e4e5df;
-  --muted: #686e68;
+  color-scheme: dark;
+  --background: #0b0d11;
+  --sidebar: #101318;
+  --surface: #161a21;
+  --surface-elevated: #1d222b;
+  --surface-hover: #242a34;
+  --border: #2a303a;
+  --primary: #20e3b2;
+  --primary-hover: #35eabe;
+  --secondary: #568bff;
+  --accent: #9767f6;
+  --foreground: #f5f7fa;
+  --muted: #a1a8b3;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #fb7185;
+  --canvas-dot: rgba(255, 255, 255, 0.055);
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-sidebar: var(--sidebar);
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
   --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-hover: var(--surface-hover);
   --color-border: var(--border);
   --color-muted: var(--muted);
+  --color-secondary: var(--secondary);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #f7f8fa;
+  --sidebar: #ffffff;
+  --surface: #ffffff;
+  --surface-elevated: #f1f4f7;
+  --surface-hover: #e9eef3;
+  --border: #dde3ea;
+  --primary: #087c64;
+  --primary-hover: #066a55;
+  --secondary: #315fd4;
+  --accent: #7549c8;
+  --foreground: #151922;
+  --muted: #586474;
+  --success: #168b67;
+  --warning: #a16207;
+  --danger: #be123c;
+  --canvas-dot: rgba(21, 25, 34, 0.07);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, sans-serif;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button,
+label,
+summary,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+.studio-canvas-grid {
+  background-color: var(--surface);
+  background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.primary-gradient {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 55%, var(--accent) 100%);
+}
+
+.brand-mark {
+  background:
+    linear-gradient(135deg, rgba(32, 227, 178, 0.95), rgba(86, 139, 255, 0.9)),
+    var(--surface);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+}
+
+.surface-divider {
+  border-bottom: 1px solid var(--border);
+}
+
+.soft-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.soft-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.soft-scrollbar::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.studio-message-enter {
+  animation: message-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes message-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

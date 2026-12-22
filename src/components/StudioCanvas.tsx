@@ -13,6 +13,7 @@ import { usePreview } from "@/context/PreviewContext";
 import type { GeneratedMedia } from "@/types/generation";
 
 import GenerationGallery from "./GenerationGallery";
+import Icon from "./ui/Icon";
 
 type StudioCanvasProps = {
   previewUrl: string;
@@ -55,21 +56,28 @@ const views: {
 function ImagePreview({
   src,
   label,
+  zoom = 1,
 }: {
   src: string;
   label: string;
+  zoom?: number;
 }) {
   return (
-    <div className="relative min-h-64 min-w-0 flex-1 overflow-hidden rounded-2xl border border-border bg-surface">
-      <Image
-        src={src}
-        alt={label}
-        fill
-        unoptimized
-        className="object-contain p-6 pt-12"
-      />
+    <div className="studio-canvas-grid relative min-h-64 min-w-0 flex-1 overflow-hidden rounded-[20px] border border-border">
+      <div
+        className="absolute inset-0 transition-transform duration-200"
+        style={{ transform: `scale(${zoom})` }}
+      >
+        <Image
+          src={src}
+          alt={label}
+          fill
+          unoptimized
+          className="object-contain p-5 pt-12"
+        />
+      </div>
 
-      <span className="absolute top-4 left-4 rounded-lg border border-border bg-white/90 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
+      <span className="absolute top-4 left-4 rounded-lg border border-border bg-surface/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
         {label}
       </span>
     </div>
@@ -117,6 +125,8 @@ function CanvasContent({
 
   const [selectedVersion, setSelectedVersion] =
     useState<SelectedVersion | null>(null);
+  const [zoom, setZoom] =
+    useState(1);
 
   // Get locally available images
   const images = generatedMedia.filter(
@@ -201,12 +211,12 @@ function CanvasContent({
     : `Generated · V${versionNumber}`;
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-5 p-5 sm:p-6 lg:p-8">
+    <section className="flex min-w-0 flex-1 flex-col gap-4 bg-background p-4 sm:p-5 lg:p-6">
 
       {/* Canvas header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-primary">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
             Creative canvas
           </p>
 
@@ -228,9 +238,10 @@ function CanvasContent({
             download={`product-studio-${
               isMock ? "mock-" : ""
             }v${versionNumber}.png`}
-            className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
+            className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover"
           >
-            ↓ Download V{versionNumber}
+            <Icon name="download" size={17} />
+            Download V{versionNumber}
           </a>
         )}
       </div>
@@ -251,7 +262,7 @@ function CanvasContent({
               onClick={() => setView(item.id)}
               className={`rounded-lg px-3 py-2 text-xs font-medium transition sm:px-5 sm:text-sm ${
                 activeView === item.id
-                  ? "bg-primary text-white"
+                  ? "bg-primary text-[#07120f]"
                   : "text-muted hover:bg-background"
               } disabled:cursor-not-allowed disabled:opacity-40`}
             >
@@ -289,11 +300,13 @@ function CanvasContent({
             <ImagePreview
               src={previewUrl}
               label="Original"
+              zoom={zoom}
             />
 
             <ImagePreview
               src={currentImageUrl}
               label={imageLabel}
+              zoom={zoom}
             />
           </div>
 
@@ -304,6 +317,7 @@ function CanvasContent({
           <ImagePreview
             src={currentImageUrl}
             label={imageLabel}
+            zoom={zoom}
           />
 
         ) : (
@@ -312,9 +326,48 @@ function CanvasContent({
           <ImagePreview
             src={previewUrl}
             label="Original product"
+            zoom={zoom}
           />
         )}
       </div>
+
+      {/* Floating canvas controls */}
+      {status !== "generating" && (
+        <div className="mx-auto flex w-fit items-center gap-1 rounded-2xl border border-border bg-surface p-1 shadow-xl shadow-black/10">
+          <button
+            type="button"
+            onClick={() =>
+              setZoom((current) =>
+                Math.max(0.75, current - 0.25)
+              )
+            }
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-muted transition hover:bg-surface-hover hover:text-foreground"
+            aria-label="Zoom out"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom(1)}
+            className="h-10 min-w-16 rounded-xl px-2 text-xs font-semibold text-muted transition hover:bg-surface-hover hover:text-foreground"
+            aria-label="Fit image"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setZoom((current) =>
+                Math.min(2, current + 0.25)
+              )
+            }
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-muted transition hover:bg-surface-hover hover:text-foreground"
+            aria-label="Zoom in"
+          >
+            +
+          </button>
+        </div>
+      )}
 
       {/* Mock preview notice */}
       {hasGeneratedImage && isMock && (
