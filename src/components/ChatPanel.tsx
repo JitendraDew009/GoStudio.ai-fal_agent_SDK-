@@ -305,7 +305,7 @@ export default function ChatPanel({
       {error && (
         <div
           role="alert"
-          className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-600"
+          className="mx-4 mb-3 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger"
         >
           {error}
         </div>
@@ -350,6 +350,11 @@ export default function ChatPanel({
             >
               {selectedFile.name}
             </span>
+            {message.length >= 9000 && (
+              <span className="text-[11px] text-warning">
+                {message.length}/10000
+              </span>
+            )}
           </div>
 
           <button

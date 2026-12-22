@@ -32,6 +32,8 @@ export default function HistoryPanel() {
   // Delete states
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [deleteConfirmationOpen, setDeleteConfirmationOpen] =
+    useState(false);
 
   // Load saved projects from IndexedDB
   useEffect(() => {
@@ -92,12 +94,6 @@ export default function HistoryPanel() {
 
     const projectId = selectedProject.conversation.id;
 
-    const confirmed = window.confirm(
-      "Delete this saved project? This action cannot be undone."
-    );
-
-    if (!confirmed) return;
-
     setIsDeleting(true);
     setDeleteError("");
 
@@ -111,6 +107,7 @@ export default function HistoryPanel() {
       );
 
       setSelectedProject(null);
+      setDeleteConfirmationOpen(false);
     } catch {
       setDeleteError(
         "Could not delete the project. Please try again."
@@ -185,6 +182,7 @@ export default function HistoryPanel() {
           onClick={() => {
             setSelectedProject(null);
             setDeleteError("");
+            setDeleteConfirmationOpen(false);
           }}
           className="text-sm font-medium text-primary transition hover:underline disabled:opacity-50"
         >
@@ -209,20 +207,63 @@ export default function HistoryPanel() {
 
             event.currentTarget.closest("dialog")?.close();
           }}
-          className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
         >
           Continue editing →
         </button>
 
         {/* Delete project */}
-        <button
-          type="button"
-          onClick={handleDeleteProject}
-          disabled={isDeleting}
-          className="w-full rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-medium text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isDeleting ? "Deleting..." : "Delete project"}
-        </button>
+        {deleteConfirmationOpen ? (
+          <div
+            role="alertdialog"
+            aria-labelledby="delete-project-title"
+            className="rounded-2xl border border-danger/30 bg-danger/10 p-5"
+          >
+            <h4
+              id="delete-project-title"
+              className="text-sm font-semibold"
+            >
+              Delete this project?
+            </h4>
+            <p className="mt-2 text-xs leading-5 text-muted">
+              This permanently removes the saved project and
+              generated versions from this browser.
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setDeleteConfirmationOpen(false)
+                }
+                disabled={isDeleting}
+                className="h-10 flex-1 rounded-xl border border-border bg-surface text-sm font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDeleteProject()}
+                disabled={isDeleting}
+                className="h-10 flex-1 rounded-xl bg-danger text-sm font-semibold text-white"
+              >
+                {isDeleting
+                  ? "Deleting..."
+                  : "Delete"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() =>
+              setDeleteConfirmationOpen(true)
+            }
+            disabled={isDeleting}
+            className="w-full rounded-xl border border-danger/30 bg-danger/10 px-5 py-3 text-sm font-medium text-danger transition hover:bg-danger/15 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Delete project
+          </button>
+        )}
 
         {/* Delete error */}
         {deleteError && (
@@ -337,7 +378,7 @@ export default function HistoryPanel() {
                 <div
                   className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-6 ${
                     message.role === "user"
-                      ? "rounded-br-sm bg-primary text-white"
+                      ? "rounded-br-sm bg-primary text-[#07120f]"
                       : "rounded-bl-sm bg-background text-foreground"
                   }`}
                 >

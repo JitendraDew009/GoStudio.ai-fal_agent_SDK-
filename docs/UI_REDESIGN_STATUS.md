@@ -22,6 +22,12 @@
 - Public welcome page redesigned with responsive workflow and examples
 - Split-screen sign-in redesigned with accessible password visibility
 - No registration or password-recovery functionality was introduced
+- Native before-and-after comparison slider on desktop
+- Accessible fullscreen canvas control
+- Accessible custom project deletion confirmation
+- Editable preserve-product controls in the creative brief
+- Character-limit feedback in the prompt composer
+- Studio, Chat and Projects mobile navigation verified
 
 ## Verification
 

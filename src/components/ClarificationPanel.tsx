@@ -236,14 +236,44 @@ const effectiveGenerationPrompt =
             </span>
           </div>
 
-          <div className="flex justify-between gap-4">
+          <div className="flex flex-col gap-2">
             <span className="text-muted">
-              Preserve product
+              Product identity
             </span>
-
-            <span className="font-medium">
-              {brief.preserveProduct ? "Yes" : "No"}
-            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setBrief((previous) => ({
+                    ...previous,
+                    preserveProduct: true,
+                  }))
+                }
+                className={`h-10 rounded-xl border text-xs font-medium transition ${
+                  brief.preserveProduct
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-muted hover:border-primary/40"
+                }`}
+              >
+                Preserve original
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setBrief((previous) => ({
+                    ...previous,
+                    preserveProduct: false,
+                  }))
+                }
+                className={`h-10 rounded-xl border text-xs font-medium transition ${
+                  !brief.preserveProduct
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-muted hover:border-primary/40"
+                }`}
+              >
+                Allow changes
+              </button>
+            </div>
           </div>
         </div>
 

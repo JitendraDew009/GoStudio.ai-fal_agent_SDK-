@@ -4,6 +4,7 @@ import Image from "next/image";
 
 import {
   useEffect,
+  useRef,
   useState,
   type ChangeEvent,
 } from "react";
@@ -14,6 +15,7 @@ import type { GeneratedMedia } from "@/types/generation";
 
 import GenerationGallery from "./GenerationGallery";
 import Icon from "./ui/Icon";
+import ComparisonSlider from "./studio/ComparisonSlider";
 
 type StudioCanvasProps = {
   previewUrl: string;
@@ -127,6 +129,8 @@ function CanvasContent({
     useState<SelectedVersion | null>(null);
   const [zoom, setZoom] =
     useState(1);
+  const canvasRef =
+    useRef<HTMLElement>(null);
 
   // Get locally available images
   const images = generatedMedia.filter(
@@ -210,8 +214,21 @@ function CanvasContent({
     ? `Mock preview · V${versionNumber}`
     : `Generated · V${versionNumber}`;
 
+  async function toggleFullscreen() {
+    if (!canvasRef.current) return;
+
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else {
+      await canvasRef.current.requestFullscreen();
+    }
+  }
+
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-4 bg-background p-4 sm:p-5 lg:p-6">
+    <section
+      ref={canvasRef}
+      className="flex min-w-0 flex-1 flex-col gap-4 bg-background p-4 sm:p-5 lg:p-6"
+    >
 
       {/* Canvas header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -232,18 +249,30 @@ function CanvasContent({
         </div>
 
         {/* Download selected image */}
-        {hasGeneratedImage && currentImageUrl && (
-          <a
-            href={currentImageUrl}
-            download={`product-studio-${
-              isMock ? "mock-" : ""
-            }v${versionNumber}.png`}
-            className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover"
-          >
-            <Icon name="download" size={17} />
-            Download V{versionNumber}
-          </a>
-        )}
+        <div className="flex items-center gap-2">
+          {hasGeneratedImage && (
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface text-muted transition hover:border-primary/40 hover:text-foreground"
+              aria-label="Enter fullscreen canvas"
+            >
+              <Icon name="fullscreen" size={17} />
+            </button>
+          )}
+          {hasGeneratedImage && currentImageUrl && (
+            <a
+              href={currentImageUrl}
+              download={`product-studio-${
+                isMock ? "mock-" : ""
+              }v${versionNumber}.png`}
+              className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover"
+            >
+              <Icon name="download" size={17} />
+              Download V{versionNumber}
+            </a>
+          )}
+        </div>
       </div>
 
       {/* View controls */}
@@ -296,19 +325,28 @@ function CanvasContent({
           currentImageUrl ? (
 
           /* Comparison view */
-          <div className="grid min-h-80 flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
-            <ImagePreview
-              src={previewUrl}
-              label="Original"
-              zoom={zoom}
-            />
+          <>
+            <div className="hidden min-h-[440px] flex-1 md:flex">
+              <ComparisonSlider
+                originalUrl={previewUrl}
+                generatedUrl={currentImageUrl}
+                generatedLabel={imageLabel}
+              />
+            </div>
+            <div className="grid min-h-80 flex-1 grid-cols-1 gap-4 md:hidden">
+              <ImagePreview
+                src={previewUrl}
+                label="Original"
+                zoom={zoom}
+              />
 
-            <ImagePreview
-              src={currentImageUrl}
-              label={imageLabel}
-              zoom={zoom}
-            />
-          </div>
+              <ImagePreview
+                src={currentImageUrl}
+                label={imageLabel}
+                zoom={zoom}
+              />
+            </div>
+          </>
 
         ) : activeView === "generated" &&
           currentImageUrl ? (
