@@ -28,6 +28,9 @@ Working toward a complete, safe Product Studio implementation.
 - Terminal generation status handling
 - Offline prompt, model-policy and operation-ID tests
 - Selected generated version persistence and restoration
+- Browser mock walkthrough completed at 390 px and 1366 px
+- Live button hidden when server generation capability is disabled
+- Temporary generation request loader removed
 - Project history search and provider metadata
 - Demo and architecture documentation
 - Offline prompt, model-policy and operation-ID tests

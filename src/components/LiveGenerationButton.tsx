@@ -88,11 +88,43 @@ export default function LiveGenerationButton({
   const [error, setError] = useState("");
 
   const [success, setSuccess] = useState(false);
+  const [liveEnabled, setLiveEnabled] = useState(false);
 
   const controllerRef =
     useRef<AbortController | null>(null);
 
   const pendingRef = useRef(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadCapability() {
+      try {
+        const response = await fetch("/api/health", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+
+        const result = await response.json().catch(() => null);
+
+        if (
+          !controller.signal.aborted &&
+          response.ok &&
+          result?.liveGeneration === true
+        ) {
+          setLiveEnabled(true);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setLiveEnabled(false);
+        }
+      }
+    }
+
+    void loadCapability();
+
+    return () => controller.abort();
+  }, []);
 
   // Stop local tracking when component unmounts
   useEffect(() => {
@@ -329,7 +361,7 @@ export default function LiveGenerationButton({
 
   // Keep live controls development-only for now
   if (
-    process.env.NODE_ENV !== "development" ||
+    !liveEnabled ||
     !approved
   ) {
     return null;

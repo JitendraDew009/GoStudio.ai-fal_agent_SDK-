@@ -9,7 +9,6 @@ import LiveGenerationButton from "./LiveGenerationButton";
 
 import type { Platform } from "@/types/creative";
 import { usePreview } from "@/context/PreviewContext";
-import LoadGenerationButton from "./LoadGenerationButton";
 import {
   submitGenerationRequest,
 } from "@/lib/generationApi";
@@ -348,8 +347,6 @@ export default function GenerationApproval({
 
   return (
     <div className="mt-5 space-y-4 border-t border-border pt-5">
-      <LoadGenerationButton />
-
       {/* Generation history */}
       {generatedMedia.length > 0 && (
         <div className="rounded-xl border border-border bg-background p-4">

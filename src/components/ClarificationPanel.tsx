@@ -40,12 +40,38 @@ export default function ClarificationPanel({
   // Creative brief state
 const { activeProject } = useProject();
 
-const [brief, setBrief] = useState<CreativeBrief>(
+const [briefState, setBrief] = useState<CreativeBrief>(
   activeProject?.brief ?? {
     ...initialCreativeBrief,
     prompt,
   }
 );
+
+const conversationText = messages
+  .filter((item) => item.role === "user")
+  .map((item) => item.content)
+  .join("\n")
+  .toLowerCase();
+
+const brief: CreativeBrief = {
+  ...briefState,
+  platform:
+    conversationText.includes("instagram")
+      ? "Instagram"
+      : conversationText.includes("marketplace")
+        ? "Marketplace"
+        : conversationText.includes("website")
+          ? "Website"
+          : briefState.platform,
+  style:
+    conversationText.includes("premium")
+      ? "Premium"
+      : conversationText.includes("lifestyle")
+        ? "Lifestyle"
+        : conversationText.includes("minimal")
+          ? "Minimal"
+          : briefState.style,
+};
 
 const restoredGeneration: GenerationState =
   activeProject?.generationPrompt
@@ -59,6 +85,7 @@ const [generation, dispatch] = useReducer(
   generationReducer,
   restoredGeneration
 );
+
  // Extract follow-up instructions
 const refinements = extractRefinements(messages);
 
