@@ -1,10 +1,12 @@
 "use client";
 import { useProject } from "@/context/ProjectContext";
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import HistoryPanel from "./HistoryPanel";
 
 export default function Header() {
     const { selectedFile, clearProject } = useProject();
+    const router = useRouter();
 
     function handleNewProject() {
     if (!selectedFile) return;
@@ -16,6 +18,12 @@ export default function Header() {
     if (!confirmed) return;
 
     clearProject();
+    }
+
+    async function handleLogout() {
+      await fetch("/api/auth/logout", { method: "POST" });
+      router.replace("/login");
+      router.refresh();
     }
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -66,6 +74,14 @@ export default function Header() {
                 className="shrink-0 text-sm font-medium text-primary transition hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                 >
                 + New<span className="hidden sm:inline"> project</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="text-sm font-medium text-muted transition hover:text-red-600"
+            >
+              Logout
             </button>
           </div>
         </div>

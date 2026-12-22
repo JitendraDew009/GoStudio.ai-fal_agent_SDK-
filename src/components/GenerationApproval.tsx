@@ -5,7 +5,9 @@ import {
   useRef,
   useState,
 } from "react";
+import LiveGenerationButton from "./LiveGenerationButton";
 
+import type { Platform } from "@/types/creative";
 import { usePreview } from "@/context/PreviewContext";
 import LoadGenerationButton from "./LoadGenerationButton";
 import {
@@ -17,6 +19,7 @@ import type { GeneratedMedia } from "@/types/generation";
 type GenerationApprovalProps = {
   generationPrompt: string;
   selectedFile: File;
+  platform: Platform | null;
 };
 
 // Create a local mock advertisement
@@ -118,6 +121,7 @@ async function createMockPreview(
 export default function GenerationApproval({
   generationPrompt,
   selectedFile,
+  platform,
 }: GenerationApprovalProps) {
   const {
     status,
@@ -137,6 +141,8 @@ export default function GenerationApproval({
 
   const [progressMessage, setProgressMessage] =
     useState("");
+  const [isMockProcessing, setIsMockProcessing] =
+    useState(false);
 
   const controllerRef =
     useRef<AbortController | null>(null);
@@ -222,6 +228,7 @@ export default function GenerationApproval({
     }
 
     pendingRef.current = true;
+    setIsMockProcessing(true);
 
     const requestId = ++requestRef.current;
 
@@ -334,6 +341,7 @@ export default function GenerationApproval({
       if (requestId === requestRef.current) {
         pendingRef.current = false;
         controllerRef.current = null;
+        setIsMockProcessing(false);
       }
     }
   }
@@ -341,7 +349,7 @@ export default function GenerationApproval({
   return (
     <div className="mt-5 space-y-4 border-t border-border pt-5">
       <LoadGenerationButton />
-      
+
       {/* Generation history */}
       {generatedMedia.length > 0 && (
         <div className="rounded-xl border border-border bg-background p-4">
@@ -398,6 +406,16 @@ export default function GenerationApproval({
             </p>
           </div>
 
+          {/* Real AI generation */}
+          {isApproved && platform && (
+            <LiveGenerationButton
+              generationPrompt={generationPrompt}
+              selectedFile={selectedFile}
+              platform={platform}
+              approved={isApproved}
+            />
+          )}
+
           {/* Mock mode disclosure */}
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
             <p className="text-xs leading-5 text-amber-800">
@@ -408,7 +426,7 @@ export default function GenerationApproval({
           </div>
 
           {/* Loading state */}
-          {isGenerating && (
+          {isGenerating && isMockProcessing && (
             <div
               role="status"
               aria-live="polite"
