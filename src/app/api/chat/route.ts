@@ -1,3 +1,4 @@
+import { readReferences, referenceInstruction } from "@/lib/references";
 import type { CreativeBrief, Platform, VisualStyle } from "@/types/creative";
 
 import { isBriefComplete } from "@/lib/clarification";
@@ -111,6 +112,9 @@ export async function POST(request: Request) {
   }
 
   // Image metadata
+  const references=await readReferences(formData);
+  if(!references) return Response.json({error:"Invalid visual references."},{status:400});
+
   const imageInfo = {
     name: image.name,
     type: image.type,
@@ -156,7 +160,7 @@ export async function POST(request: Request) {
 
       return Response.json({
         role: "assistant",
-        message: assistantMessage,
+        message: assistantMessage + (references.length ? " Mock mode received "+references.length+(references.length===1?" reference.":" references.")+" Live editing can use them." : ""),
         image: imageInfo,
         provider: "mock",
         mock: true,
@@ -203,10 +207,15 @@ export async function POST(request: Request) {
       // Upload product image
       const uploadedImage = await uploadProductImage(image, conversation.id);
 
+      const visualInputs=await Promise.all(references.map(async file=>({
+        type:"input_image" as const,
+        image_url:(await uploadProductImage(file,conversation.id)).url
+      })));
       // Prepare creative instructions
       const instructions = [
         "You are a creative advertising assistant.",
         "Analyze the supplied product image.",
+        ...(references.length?[referenceInstruction]:[]),
         "Identify visible product characteristics.",
         "Suggest a suitable advertising direction.",
         "Preserve the original product identity.",
@@ -234,6 +243,7 @@ export async function POST(request: Request) {
                   type: "input_image",
                   image_url: uploadedImage.url,
                 },
+                ...visualInputs,
               ],
             },
           ],

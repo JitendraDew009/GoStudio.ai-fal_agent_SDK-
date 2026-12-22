@@ -7,6 +7,7 @@ export type GenerationMode = "mock" | "live";
 export type GenerationApiInput = {
   prompt: string;
   media: File;
+  references?:File[];
   approved: boolean;
   platform?: Platform;
   mode?: GenerationMode;
@@ -168,6 +169,7 @@ export async function submitGenerationRequest(
   formData.append("media", input.media);
   formData.append("approved", "true");
   formData.append("mode", mode);
+  for(const file of input.references??[])formData.append("reference",file);
  
  // form data
   if (input.operationId) {

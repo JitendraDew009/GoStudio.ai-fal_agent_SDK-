@@ -9,7 +9,7 @@ type AppSidebarProps = {
   collapsed: boolean;
   onToggle: () => void;
   onNewProject: () => void;
-  onLibrary:()=>void;
+  onLibrary: () => void;
   onOpenProjects: () => void;
   onOpenProject: (project: Conversation) => void;
 };

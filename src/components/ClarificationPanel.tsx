@@ -17,6 +17,7 @@ import { generationReducer } from "@/lib/generationReducer";
 import { initialGenerationState } from "@/types/generation";
 
 type ClarificationPanelProps = {
+  pendingReferences: boolean;
   prompt: string;
   selectedFile: File;
   messages: ConversationMessage[];
@@ -24,6 +25,7 @@ type ClarificationPanelProps = {
 };
 
 export default function ClarificationPanel({
+  pendingReferences,
   prompt,
   selectedFile,
   messages,
@@ -188,6 +190,8 @@ export default function ClarificationPanel({
     },
     [generatedUrl],
   );
+  const request = messages.findLast((item) => item.role === "user");
+  const references = request?.references ?? [];
   // Completed preferences
   if (isBriefComplete(brief)) {
     return (
@@ -353,12 +357,24 @@ export default function ClarificationPanel({
                   </p>
                 </div>
               )}
-              <GenerationApproval
-                key={effectiveGenerationPrompt}
-                generationPrompt={effectiveGenerationPrompt}
-                selectedFile={selectedFile}
-                platform={brief.platform}
-              />
+              {references.length > 0 && (
+                <p className="mt-3 break-words text-sm">
+                  References for this edit —{" "}
+                  {references.map((file) => file.name).join(", ")}
+                </p>
+              )}
+              <fieldset
+                disabled={pendingReferences}
+                className="min-w-0 disabled:opacity-50"
+              >
+                <GenerationApproval
+                  key={effectiveGenerationPrompt + (request?.id ?? "")}
+                  references={references}
+                  generationPrompt={effectiveGenerationPrompt}
+                  selectedFile={selectedFile}
+                  platform={brief.platform}
+                />
+              </fieldset>
             </div>
           )}
 

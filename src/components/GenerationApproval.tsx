@@ -12,6 +12,7 @@ import type { GeneratedMedia } from "@/types/generation";
 type GenerationApprovalProps = {
   generationPrompt: string;
   selectedFile: File;
+  references: File[];
   platform: Platform | null;
 };
 
@@ -90,6 +91,7 @@ async function createMockPreview(file: File): Promise<Blob> {
 export default function GenerationApproval({
   generationPrompt,
   selectedFile,
+  references,
   platform,
 }: GenerationApprovalProps) {
   const {
@@ -208,6 +210,7 @@ export default function GenerationApproval({
       const response = await submitGenerationRequest({
         prompt: generationPrompt,
         media: selectedFile,
+        references,
         approved: isApproved,
         signal: controller.signal,
       });
@@ -339,6 +342,7 @@ export default function GenerationApproval({
               generationPrompt={generationPrompt}
               selectedFile={selectedFile}
               platform={platform}
+              references={references}
               approved={isApproved}
             />
           )}

@@ -1,3 +1,4 @@
+import { MAX_REFERENCES, referenceInstruction } from "./references";
 import type { Platform } from "@/types/creative";
 
 import {
@@ -15,18 +16,20 @@ const aspectRatios = {
 export type ImageEditRequestInput = {
   prompt: string;
   imageUrl: string;
+  referenceUrls?: string[];
   platform: Platform;
   approved: boolean;
 };
 
 // Build a controlled image editing request
-export function buildImageEditRequest(
-  input: ImageEditRequestInput
-) {
+export function buildImageEditRequest(input: ImageEditRequestInput) {
   if (input.approved !== true) {
     throw new Error("Generation approval is required.");
   }
 
+  const references = input.referenceUrls ?? [];
+  if (references.length > MAX_REFERENCES)
+    throw new Error("Too many references.");
   const prompt = input.prompt.trim();
 
   if (!prompt || prompt.length > 10000) {
@@ -40,18 +43,12 @@ export function buildImageEditRequest(
   // Validate image URL
   const url = new URL(input.imageUrl);
 
-  if (
-    url.protocol !== "https:" ||
-    url.username ||
-    url.password
-  ) {
+  if (url.protocol !== "https:" || url.username || url.password) {
     throw new Error("Invalid image URL.");
   }
 
   // Restrict execution to the configured endpoint
-  const endpoint = validateImageEditModel(
-    DEFAULT_IMAGE_EDIT_MODEL
-  );
+  const endpoint = validateImageEditModel(DEFAULT_IMAGE_EDIT_MODEL);
 
   if (endpoint !== "google/nano-banana-2.1/edit") {
     throw new Error("Unexpected generation model.");
@@ -61,9 +58,20 @@ export function buildImageEditRequest(
     endpoint,
 
     input: {
-      prompt,
-
-      image_urls: [url.href],
+      prompt: references.length ? referenceInstruction + "\n" + prompt : prompt,
+      image_urls: [
+        url.href,
+        ...references.map((value) => {
+          const reference = new URL(value);
+          if (
+            reference.protocol !== "https:" ||
+            reference.username ||
+            reference.password
+          )
+            throw new Error("Invalid reference URL.");
+          return reference.href;
+        }),
+      ],
 
       num_images: 1,
 

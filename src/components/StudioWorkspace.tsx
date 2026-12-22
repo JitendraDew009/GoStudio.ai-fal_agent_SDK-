@@ -66,7 +66,7 @@ export default function StudioWorkspace() {
     window.dispatchEvent(new Event("studio-sidebar"));
   }
 
-  const [library,setLibrary]=useState(false);
+  const [library, setLibrary] = useState(false);
   function openHistory() {
     setLibrary(false);
     setIsHistoryOpen(true);
@@ -145,23 +145,29 @@ export default function StudioWorkspace() {
           <div className="flex items-start justify-between border-b border-border px-5 py-5 sm:px-6">
             <div>
               <h2 id="projects-title" className="text-3xl font-semibold">
-                {library?"Library":"Projects"}
+                {library ? "Library" : "Projects"}
               </h2>
               <p className="mt-1 text-sm text-muted">
-                {library?"Download originals and versions from saved projects.":"Continue a saved creative project."}
+                {library
+                  ? "Download originals and versions from saved projects."
+                  : "Continue a saved creative project."}
               </p>
             </div>
             <button
               type="button"
               onClick={closeHistory}
               className="flex h-10 w-10 items-center justify-center rounded-xl text-muted transition hover:bg-surface-hover hover:text-foreground"
-              aria-label={library?"Close library":"Close projects"}
+              aria-label={library ? "Close library" : "Close projects"}
             >
-              <Icon name="plus" size={28} className="rotate-45 text-foreground"/>
+              <Icon
+                name="plus"
+                size={28}
+                className="rotate-45 text-foreground"
+              />
             </button>
           </div>
           <div className="soft-scrollbar overflow-y-auto p-5 sm:p-6">
-            {isHistoryOpen && <HistoryPanel library={library}/>}
+            {isHistoryOpen && <HistoryPanel library={library} />}
           </div>
         </div>
       </dialog>
@@ -175,7 +181,10 @@ export default function StudioWorkspace() {
         collapsed={sidebarCollapsed}
         onToggle={toggleSidebar}
         onNewProject={handleNewProject}
-        onLibrary={()=>{openHistory();setLibrary(true)}}
+        onLibrary={() => {
+          openHistory();
+          setLibrary(true);
+        }}
         onOpenProjects={openHistory}
         onOpenProject={(project) => {
           if (

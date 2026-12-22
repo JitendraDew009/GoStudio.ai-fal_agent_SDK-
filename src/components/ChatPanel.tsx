@@ -8,6 +8,9 @@ import { useProject } from "@/context/ProjectContext";
 
 import type { ConversationMessage } from "@/types/conversation";
 
+import { MAX_REFERENCES } from "@/lib/references";
+import ReferenceTray from "./studio/ReferenceTray";
+import { prepareReference } from "./studio/prepareReference";
 import ClarificationPanel from "./ClarificationPanel";
 import Icon from "./ui/Icon";
 
@@ -64,6 +67,39 @@ export default function ChatPanel({
     activeProject?.falConversationId ?? null,
   );
 
+  const lastRequest = messages.findLast((item) => item.role === "user");
+  const [references, setReferences] = useState<File[]>(
+    lastRequest?.references ?? [],
+  );
+  const [preparing, setPreparing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const busy = isLoading || preparing || status === "generating";
+  async function attach(files: File[]) {
+    if (busy || !files.length) return;
+    if (references.length + files.length > MAX_REFERENCES) {
+      setError("Use up to three references at once.");
+      return;
+    }
+    setError("");
+    setPreparing(true);
+    try {
+      const ready = await Promise.all(files.map(prepareReference));
+      setReferences((previous) => [...previous, ...ready]);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to read this reference.",
+      );
+    } finally {
+      setPreparing(false);
+    }
+  }
+  const changedReferences =
+    references.length !== (lastRequest?.references?.length ?? 0) ||
+    references.some((file, index) => file !== lastRequest?.references?.[index]);
   const messagesRef = useRef<HTMLDivElement>(null);
 
   const requestRef = useRef<AbortController | null>(null);
@@ -90,12 +126,13 @@ export default function ChatPanel({
 
     const trimmedMessage = message.trim();
 
-    if (!trimmedMessage || isLoading) return;
+    if (!trimmedMessage || busy) return;
 
     const userMessage: ConversationMessage = {
       id: crypto.randomUUID(),
       role: "user",
       content: trimmedMessage,
+      references,
       createdAt: new Date().toISOString(),
     };
 
@@ -115,6 +152,7 @@ export default function ChatPanel({
       formData.append("action", "chat");
       formData.append("message", trimmedMessage);
       formData.append("image", selectedFile);
+      for (const file of references) formData.append("reference", file);
       // Identify follow-up messages
       const isFollowUp = messages.some((item) => item.role === "user");
 
@@ -162,6 +200,7 @@ export default function ChatPanel({
       };
 
       setMessages((previous) => [...previous, assistantMessage]);
+      setExpanded(false);
     } catch (err) {
       if (controller.signal.aborted) return;
 
@@ -298,6 +337,7 @@ export default function ChatPanel({
         {/* Creative clarification */}
         {messages.some((item) => item.role === "assistant") && (
           <ClarificationPanel
+            pendingReferences={changedReferences || isLoading || preparing}
             prompt={messages[0].content}
             selectedFile={selectedFile}
             messages={messages}
@@ -307,7 +347,7 @@ export default function ChatPanel({
       </div>
 
       {/* Error message */}
-      {error && (
+      {error && !expanded && (
         <div
           role="alert"
           className="mx-4 mb-3 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger"
@@ -317,11 +357,80 @@ export default function ChatPanel({
       )}
 
       {/* Message composer */}
+      {expanded && (
+        <button
+          className="fixed inset-0 z-40 bg-black/60"
+          aria-label="Close expanded prompt"
+          type="button"
+          onClick={() => setExpanded(false)}
+        />
+      )}
       <form
+        role={expanded ? "dialog" : undefined}
+        aria-modal={expanded || undefined}
+        aria-label="Creative prompt"
+        onKeyDown={(event) => {
+          if (!expanded) return;
+          if (event.key === "Escape") {
+            setExpanded(false);
+            editor.current?.focus();
+          }
+          if (event.key === "Tab") {
+            const controls = Array.from(
+              event.currentTarget.querySelectorAll<HTMLElement>(
+                "button:enabled,textarea:enabled",
+              ),
+            );
+            if (event.shiftKey && event.target === controls[0]) {
+              event.preventDefault();
+              controls.at(-1)?.focus();
+            } else if (!event.shiftKey && event.target === controls.at(-1)) {
+              event.preventDefault();
+              controls[0]?.focus();
+            }
+          }
+        }}
         onSubmit={handleSubmit}
+        data-expanded={expanded}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          void attach(Array.from(e.dataTransfer.files));
+        }}
         className="m-4 mt-0 rounded-2xl border border-border bg-surface p-3 transition focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/10"
       >
+        <input
+          hidden
+          type="file"
+          ref={picker}
+          multiple
+          accept="image/png,image/jpeg,image/webp,image/svg+xml,video/mp4,video/webm,video/quicktime"
+          aria-label="Reference files"
+          onChange={(e) => {
+            void attach(Array.from(e.target.files ?? []));
+            e.target.value = "";
+          }}
+        />
+        {references.length > 0 && (
+          <ReferenceTray
+            files={references}
+            disabled={busy}
+            remove={(i) =>
+              setReferences((previous) =>
+                previous.filter((_, index) => index !== i),
+              )
+            }
+          />
+        )}
+        {preparing && <small role="status">Preparing references…</small>}
         <textarea
+          ref={editor}
+          onPaste={(e) => {
+            if (e.clipboardData.files.length) {
+              e.preventDefault();
+              void attach(Array.from(e.clipboardData.files));
+            }
+          }}
           value={message}
           onChange={(event) => setMessage(event.target.value)}
           placeholder={
@@ -331,7 +440,7 @@ export default function ChatPanel({
           }
           aria-label="Describe your advertisement"
           disabled={isLoading}
-          rows={1}
+          rows={2}
           maxLength={10000}
           onKeyDown={(event) => {
             if (
@@ -346,17 +455,40 @@ export default function ChatPanel({
           className="soft-scrollbar max-h-28 w-full resize-none bg-transparent text-sm leading-6 outline-none placeholder:text-muted disabled:opacity-60"
         />
 
+        {changedReferences && (
+          <small className="text-xs text-muted">
+            Send a message to apply reference changes.
+          </small>
+        )}
+        {error && expanded && (
+          <small role="alert" className="text-danger">
+            {error}
+          </small>
+        )}
         <div className="mt-3 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-elevated text-primary">
-              <Icon name="image" size={15} />
-            </span>
-            <span
-              title={selectedFile.name}
-              className="max-w-32 truncate text-xs text-muted"
+            <button
+              type="button"
+              className="flex h-10 w-10 items-center justify-center border border-border hover:bg-surface-hover"
+              disabled={busy}
+              aria-label="Attach logos, images or videos"
+              title="Attach logos, images or videos"
+              onClick={() => picker.current?.click()}
             >
-              {selectedFile.name}
-            </span>
+              <Icon name="plus" size={23} />
+            </button>
+            <button
+              type="button"
+              aria-label={expanded ? "Collapse prompt" : "Expand prompt"}
+              aria-pressed={expanded}
+              onClick={() => {
+                setExpanded(!expanded);
+                editor.current?.focus();
+              }}
+              className="flex h-10 w-10 items-center justify-center hover:bg-surface-hover"
+            >
+              <Icon name="fullscreen" />
+            </button>
             {message.length >= 9000 && (
               <span className="text-[11px] text-warning">
                 {message.length}/10000
@@ -366,7 +498,7 @@ export default function ChatPanel({
 
           <button
             type="submit"
-            disabled={!message.trim() || isLoading}
+            disabled={!message.trim() || busy}
             aria-label="Send message"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
           >

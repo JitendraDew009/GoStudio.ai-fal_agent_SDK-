@@ -1,3 +1,4 @@
+import { readReferences } from "@/lib/references";
 import { buildFalGenerationRequest } from "@/lib/falRequestBuilder";
 
 import {
@@ -173,6 +174,9 @@ export async function POST(request: Request) {
     );
   }
 
+  const references=await readReferences(formData);
+  if(!references) return Response.json({error:"Invalid visual references."},{status:400});
+
   const mediaType = isImage ? "image" : "video";
 
   // Mock generation
@@ -336,8 +340,10 @@ try {
 
   // Upload original product image
   let uploadedImage;
+  let referenceUrls:string[];
 
   try {
+    referenceUrls=await Promise.all(references.map(async file=>(await uploadProductImage(file,crypto.randomUUID())).url));
     uploadedImage = await uploadProductImage(
       media,
       crypto.randomUUID()
@@ -356,6 +362,7 @@ try {
     const generation = await submitImageEdit({
       prompt: prompt.trim(),
       imageUrl: uploadedImage.url,
+      referenceUrls,
       platform: selectedPlatform,
       approved: true,
     });

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import Wordmark from "@/components/ui/Wordmark";
 import Icon from "@/components/ui/Icon";
@@ -19,10 +18,10 @@ export default function Welcome() {
           <a href="#how-it-works">How it works</a>
           <a href="#examples">Examples</a>
         </nav>
-        <Link href="/login">Sign in</Link>
-        <Link className="bg-primary" href="/login#profile">
+        <a href="/login">Sign in</a>
+        <a className="bg-primary" href="/login#profile">
           Get started
-        </Link>
+        </a>
       </header>
       <section>
         <div>
@@ -40,9 +39,9 @@ export default function Welcome() {
             side.
           </p>
           <div className={styles.actions}>
-            <Link className="bg-primary" href="/login">
+            <a className="bg-primary" href="/login">
               Start creating <Icon name="arrow" />
-            </Link>
+            </a>
             <a href="#examples">View examples</a>
           </div>
         </div>
@@ -66,10 +65,10 @@ export default function Welcome() {
             value={split}
             onChange={(e) => setSplit(+e.target.value)}
           />
-          <Link href="/login">
+          <a href="/login">
             <Icon name="sparkles" className="text-primary" /> Give it warm,
             cinematic lighting <Icon name="arrow" className="bg-primary" />
-          </Link>
+          </a>
         </div>
       </section>
       <div id="examples" className={styles.examples}>
@@ -89,7 +88,20 @@ export default function Welcome() {
             {item} ↗
           </button>
         ))}
-        <dialog onClick={e=>{if(e.target!==e.currentTarget)return;const rect=e.currentTarget.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)e.currentTarget.close()}} className="m-auto rounded-2xl border border-border bg-surface p-5 text-foreground backdrop:bg-black/75">
+        <dialog
+          onClick={(e) => {
+            if (e.target !== e.currentTarget) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            if (
+              e.clientX < rect.left ||
+              e.clientX > rect.right ||
+              e.clientY < rect.top ||
+              e.clientY > rect.bottom
+            )
+              e.currentTarget.close();
+          }}
+          className="m-auto rounded-2xl border border-border bg-surface p-5 text-foreground backdrop:bg-black/75"
+        >
           <form method="dialog" className="mb-4 flex justify-between">
             {example}
             <button aria-label="Close example">×</button>

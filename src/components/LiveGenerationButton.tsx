@@ -1,26 +1,19 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { usePreview } from "@/context/PreviewContext";
 
-import {
-  submitGenerationRequest,
-} from "@/lib/generationApi";
+import { submitGenerationRequest } from "@/lib/generationApi";
 
-import {
-  pollImageGeneration,
-} from "@/lib/imageGenerationPolling";
+import { pollImageGeneration } from "@/lib/imageGenerationPolling";
 
 import type { Platform } from "@/types/creative";
 
 type LiveGenerationButtonProps = {
   generationPrompt: string;
   selectedFile: File;
+  references: File[];
   platform: Platform;
   approved: boolean;
 };
@@ -34,29 +27,35 @@ type PendingOperation = {
 async function createOperationStorageKey(
   file: File,
   prompt: string,
-  platform: Platform
+  platform: Platform,
+  references: File[],
 ): Promise<string> {
   const imageBuffer = await file.arrayBuffer();
 
-  const imageHash = await crypto.subtle.digest(
-    "SHA-256",
-    imageBuffer
-  );
+  const imageHash = await crypto.subtle.digest("SHA-256", imageBuffer);
 
-  const imageId = Array.from(
-    new Uint8Array(imageHash)
-  )
+  const imageId = Array.from(new Uint8Array(imageHash))
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
 
   const data = new TextEncoder().encode(
-    JSON.stringify([imageId, prompt, platform])
+    JSON.stringify([
+      imageId,
+      prompt,
+      platform,
+      ...(await Promise.all(
+        references.map(async (file) =>
+          Array.from(
+            new Uint8Array(
+              await crypto.subtle.digest("SHA-256", await file.arrayBuffer()),
+            ),
+          ),
+        ),
+      )),
+    ]),
   );
 
-  const hash = await crypto.subtle.digest(
-    "SHA-256",
-    data
-  );
+  const hash = await crypto.subtle.digest("SHA-256", data);
 
   const key = Array.from(new Uint8Array(hash))
     .map((byte) => byte.toString(16).padStart(2, "0"))
@@ -68,6 +67,7 @@ async function createOperationStorageKey(
 export default function LiveGenerationButton({
   generationPrompt,
   selectedFile,
+  references,
   platform,
   approved,
 }: LiveGenerationButtonProps) {
@@ -80,8 +80,7 @@ export default function LiveGenerationButton({
     cancelGeneration,
   } = usePreview();
 
-  const [isProcessing, setIsProcessing] =
-    useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
 
   const [progress, setProgress] = useState("");
 
@@ -90,8 +89,7 @@ export default function LiveGenerationButton({
   const [success, setSuccess] = useState(false);
   const [liveEnabled, setLiveEnabled] = useState(false);
 
-  const controllerRef =
-    useRef<AbortController | null>(null);
+  const controllerRef = useRef<AbortController | null>(null);
 
   const pendingRef = useRef(false);
 
@@ -136,26 +134,17 @@ export default function LiveGenerationButton({
         cancelGeneration();
       }
     };
-  }, [
-    generationPrompt,
-    selectedFile,
-    platform,
-    cancelGeneration,
-  ]);
+  }, [generationPrompt, selectedFile, platform, cancelGeneration]);
 
   async function handleGenerate() {
-    if (
-      !approved ||
-      pendingRef.current ||
-      status === "generating"
-    ) {
+    if (!approved || pendingRef.current || status === "generating") {
       return;
     }
 
     const confirmed = window.confirm(
       "Generate one real AI advertisement? " +
-      "This uploads your product photo to fal and " +
-      "may consume candidate credits."
+        "This uploads your product photo to fal and " +
+        "may consume candidate credits.",
     );
 
     if (!confirmed) return;
@@ -175,17 +164,16 @@ export default function LiveGenerationButton({
 
     try {
       // Identify current generation operation
-      const storageKey =
-        await createOperationStorageKey(
-          selectedFile,
-          generationPrompt,
-          platform
-        );
+      const storageKey = await createOperationStorageKey(
+        selectedFile,
+        generationPrompt,
+        platform,
+        references,
+      );
 
       controller.signal.throwIfAborted();
 
-      const savedOperation =
-        sessionStorage.getItem(storageKey);
+      const savedOperation = sessionStorage.getItem(storageKey);
 
       let operation: PendingOperation = {
         operationId: crypto.randomUUID(),
@@ -194,14 +182,12 @@ export default function LiveGenerationButton({
       if (savedOperation) {
         try {
           const parsed = JSON.parse(
-            savedOperation
+            savedOperation,
           ) as Partial<PendingOperation>;
 
           if (
             typeof parsed.operationId === "string" &&
-            /^[0-9a-f-]{36}$/i.test(
-              parsed.operationId
-            )
+            /^[0-9a-f-]{36}$/i.test(parsed.operationId)
           ) {
             operation = {
               operationId: parsed.operationId,
@@ -216,10 +202,7 @@ export default function LiveGenerationButton({
       }
 
       // Preserve the operation ID before submission
-      sessionStorage.setItem(
-        storageKey,
-        JSON.stringify(operation)
-      );
+      sessionStorage.setItem(storageKey, JSON.stringify(operation));
 
       let requestId = operation.requestId;
 
@@ -227,24 +210,19 @@ export default function LiveGenerationButton({
       if (!requestId) {
         setProgress("Uploading your product image...");
 
-        const response =
-          await submitGenerationRequest({
-            prompt: generationPrompt,
-            media: selectedFile,
-            approved,
-            platform,
-            mode: "live",
-            operationId: operation.operationId,
-            signal: controller.signal,
-          });
+        const response = await submitGenerationRequest({
+          prompt: generationPrompt,
+          media: selectedFile,
+          references,
+          approved,
+          platform,
+          mode: "live",
+          operationId: operation.operationId,
+          signal: controller.signal,
+        });
 
-        if (
-          response.mock ||
-          response.status !== "queued"
-        ) {
-          throw new Error(
-            "Unexpected image generation response."
-          );
+        if (response.mock || response.status !== "queued") {
+          throw new Error("Unexpected image generation response.");
         }
 
         requestId = response.requestId;
@@ -255,7 +233,7 @@ export default function LiveGenerationButton({
           JSON.stringify({
             operationId: operation.operationId,
             requestId,
-          })
+          }),
         );
       }
 
@@ -264,40 +242,31 @@ export default function LiveGenerationButton({
       setProgress("Waiting for AI generation...");
 
       // Track the existing generation
-      const media = await pollImageGeneration(
-        requestId,
-        {
-          signal: controller.signal,
+      const media = await pollImageGeneration(requestId, {
+        signal: controller.signal,
 
-          intervalMs: 3000,
+        intervalMs: 3000,
 
-          timeoutMs: 180000,
+        timeoutMs: 180000,
 
-          onProgress: (message) => {
-            if (!controller.signal.aborted) {
-              setProgress(message);
-            }
-          },
-        }
-      );
+        onProgress: (message) => {
+          if (!controller.signal.aborted) {
+            setProgress(message);
+          }
+        },
+      });
 
       controller.signal.throwIfAborted();
 
       if (!media.blob) {
-        throw new Error(
-          "Generated advertisement is unavailable."
-        );
+        throw new Error("Generated advertisement is unavailable.");
       }
 
       // Prevent duplicate history entries
-      const alreadyExists = generatedMedia.some(
-        (item) => item.id === media.id
-      );
+      const alreadyExists = generatedMedia.some((item) => item.id === media.id);
 
       if (!alreadyExists) {
-        const previewUrl = URL.createObjectURL(
-          media.blob
-        );
+        const previewUrl = URL.createObjectURL(media.blob);
 
         completeGeneration(
           {
@@ -305,7 +274,7 @@ export default function LiveGenerationButton({
             prompt: generationPrompt,
             provider: "fal",
           },
-          previewUrl
+          previewUrl,
         );
       } else {
         cancelGeneration();
@@ -353,23 +322,19 @@ export default function LiveGenerationButton({
     setProgress("");
 
     setError(
-      "Tracking stopped. The remote generation may still be running. Resume to check its status."
+      "Tracking stopped. The remote generation may still be running. Resume to check its status.",
     );
 
     cancelGeneration();
   }
 
   // Keep live controls development-only for now
-  if (
-    !liveEnabled ||
-    !approved
-  ) {
+  if (!liveEnabled || !approved) {
     return null;
   }
 
   return (
     <div className="space-y-4 rounded-2xl border border-border bg-surface-elevated p-4">
-
       {/* AI generation header */}
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-semibold text-primary">
@@ -384,43 +349,27 @@ export default function LiveGenerationButton({
       {/* Model information */}
       <div className="space-y-2 text-sm">
         <div className="flex justify-between gap-4">
-          <span className="text-muted">
-            Model
-          </span>
+          <span className="text-muted">Model</span>
 
-          <span className="font-medium">
-            Nano Banana 2.1 Edit
-          </span>
+          <span className="font-medium">Nano Banana 2.1 Edit</span>
         </div>
 
         <div className="flex justify-between gap-4">
-          <span className="text-muted">
-            Resolution
-          </span>
+          <span className="text-muted">Resolution</span>
 
-          <span className="font-medium">
-            1K
-          </span>
+          <span className="font-medium">1K</span>
         </div>
 
         <div className="flex justify-between gap-4">
-          <span className="text-muted">
-            Platform
-          </span>
+          <span className="text-muted">Platform</span>
 
-          <span className="font-medium">
-            {platform}
-          </span>
+          <span className="font-medium">{platform}</span>
         </div>
 
         <div className="flex justify-between gap-4">
-          <span className="text-muted">
-            Images
-          </span>
+          <span className="text-muted">Images</span>
 
-          <span className="font-medium">
-            1
-          </span>
+          <span className="font-medium">1</span>
         </div>
       </div>
 
@@ -442,9 +391,7 @@ export default function LiveGenerationButton({
               className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-primary border-t-transparent"
             />
 
-            <p className="text-sm text-primary">
-              {progress}
-            </p>
+            <p className="text-sm text-primary">{progress}</p>
           </div>
 
           <button
@@ -468,9 +415,8 @@ export default function LiveGenerationButton({
           </p>
 
           <p className="mt-2 text-xs text-muted">
-            Your generated advertisement is available
-            on the creative canvas. Save your project
-            to keep it.
+            Your generated advertisement is available on the creative canvas.
+            Save your project to keep it.
           </p>
         </div>
       )}
@@ -481,9 +427,7 @@ export default function LiveGenerationButton({
           role="alert"
           className="rounded-xl border border-red-200 bg-red-50 p-4"
         >
-          <p className="text-sm text-red-600">
-            {error}
-          </p>
+          <p className="text-sm text-red-600">{error}</p>
         </div>
       )}
 

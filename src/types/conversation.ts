@@ -5,6 +5,7 @@ export type ConversationMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  references?: File[];
   createdAt: string;
 
   // Optional fal response reference

@@ -30,6 +30,7 @@
 - Studio, Chat and Projects mobile navigation verified
 - Welcome and sign-in checked at 320, 375, 390, 430, 768, 1024, 1366, 1440 and 1920 px
 - Dark/light theme switching verified without horizontal overflow
+- Welcome, sign-in and profile setup adapt to short desktop windows. Narrow screens retain vertical scrolling.
 
 ## Verification
 
@@ -37,3 +38,13 @@
 - Production build passes
 - Desktop and mobile browser smoke checks completed
 - No paid generation calls performed
+- Maximized Edge measured 1528 × 732 CSS pixels at DPR 1.25. All three public views fit there and at 1024 × 576 and 1020 × 488. The 390 × 844 layout retained access to navigation and controls.
+
+## Visual references
+
+The Creative assistant accepts up to three references in a message. Use the plus button, paste, or drop files. Send a message after adding or removing references to update the next edit. Saved projects keep the submitted references in IndexedDB.
+
+- Images include PNG, JPEG, WebP and SVG up to 12 MB. The browser converts SVG logos and large images to WebP.
+- For browser-supported MP4, WebM and MOV clips up to 100 MB, the browser samples frames at 15%, 50% and 85%. Only a strip of stills is submitted. Audio and the source clip stay local.
+- Live chat and approved image edits use the product first, followed by the reference images. Mock mode validates references without performing AI analysis.
+- Browser checks covered long prompts, SVG and photo attachments, local MP4 frame extraction, removal, save and reopen, and Library. Tests verify request ordering, validation and approval. Live provider output was not tested.

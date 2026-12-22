@@ -17,7 +17,11 @@ type HistoryProject = {
   versions: { id: string; url: string }[];
 };
 
-export default function HistoryPanel({library=false}:{library?:boolean}) {
+export default function HistoryPanel({
+  library = false,
+}: {
+  library?: boolean;
+}) {
   const { openProject, selectedFile } = useProject();
 
   // History states
@@ -146,29 +150,72 @@ export default function HistoryPanel({library=false}:{library?:boolean}) {
           ◈
         </div>
 
-        <h3 className="text-lg font-semibold">No saved projects yet</h3>
+        <h3 className="text-lg font-semibold">
+          {library ? "No saved assets yet" : "No saved projects yet"}
+        </h3>
 
         <p className="mt-2 text-sm leading-6 text-muted">
-          Save a project to revisit your conversations and creative preferences
-          here.
+          {library
+            ? "Save a project to access its original and versions here."
+            : "Save a project to revisit your conversations and creative preferences here."}
         </p>
       </div>
     );
   }
 
   // Selected project details
-  if(library) return <div className="project-grid">
-    {projects.flatMap(({conversation,imageUrl,versions})=>[
-      {url:imageUrl,id:"original"},...versions
-    ].map(({id,url},index)=>{
-      const media=conversation.generatedMedia?.find(item=>item.id===id);
-      const title=conversation.title+" · "+(index?"V"+index:"Original");
-      return <div key={conversation.id+id} className="overflow-hidden rounded-2xl border border-border bg-surface">
-        {!index && conversation.productImage.type.startsWith("video/") ? <video controls src={url} className="h-52 w-full"/>:<Image src={url} alt={title} unoptimized width={320} height={240} className="h-52 w-full object-contain"/>}
-        <a href={url} className="block truncate border-t border-border p-4 text-primary" title={title} download={index?media?.fileName||"version-"+index+"."+(media?.blob?.type.split("/")[1]||"png"):conversation.productImage.name}>↓ {title}</a>
+  if (library)
+    return (
+      <div className="project-grid">
+        {projects.flatMap(({ conversation, imageUrl, versions }) =>
+          [{ url: imageUrl, id: "original" }, ...versions].map(
+            ({ id, url }, index) => {
+              const media = conversation.generatedMedia?.find(
+                (item) => item.id === id,
+              );
+              const title =
+                conversation.title + " · " + (index ? "V" + index : "Original");
+              return (
+                <div
+                  key={conversation.id + id}
+                  className="overflow-hidden rounded-2xl border border-border bg-surface"
+                >
+                  {!index &&
+                  conversation.productImage.type.startsWith("video/") ? (
+                    <video controls src={url} className="h-52 w-full" />
+                  ) : (
+                    <Image
+                      src={url}
+                      alt={title}
+                      unoptimized
+                      width={320}
+                      height={240}
+                      className="h-52 w-full object-contain"
+                    />
+                  )}
+                  <a
+                    href={url}
+                    className="block truncate border-t border-border p-4 text-primary"
+                    title={title}
+                    download={
+                      index
+                        ? media?.fileName ||
+                          "version-" +
+                            index +
+                            "." +
+                            (media?.blob?.type.split("/")[1] || "png")
+                        : conversation.productImage.name
+                    }
+                  >
+                    ↓ {title}
+                  </a>
+                </div>
+              );
+            },
+          ),
+        )}
       </div>
-    }))}
-  </div>;
+    );
   function details(project: HistoryProject) {
     const { conversation, imageUrl, versions } = project;
     const selected =
@@ -268,77 +315,78 @@ export default function HistoryPanel({library=false}:{library?:boolean}) {
         >
           Saved locally · {conversation.productImage.name}
         </p>
-        {/* Continue editing */}
-        <button
-          type="button"
-          disabled={isDeleting}
-          onClick={(event) => {
-            if (
-              selectedFile &&
-              !window.confirm(
-                "Open saved project? Unsaved changes in the current workspace will be lost.",
-              )
-            ) {
-              return;
-            }
-
-            openProject(
-              selected
-                ? { ...conversation, selectedGenerationId: selected.id }
-                : conversation,
-            );
-
-            event.currentTarget.closest("dialog")?.close();
-          }}
-          className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Open project →
-        </button>
-
-        {/* Delete project */}
-        {deleteConfirmationOpen ? (
-          <div
-            role="alertdialog"
-            aria-labelledby="delete-project-title"
-            className="rounded-2xl border border-danger/30 bg-danger/10 p-5"
-          >
-            <h4 id="delete-project-title" className="text-sm font-semibold">
-              Delete this project?
-            </h4>
-            <p className="mt-2 text-xs leading-5 text-muted">
-              This permanently removes the saved project and generated versions
-              from this browser.
-            </p>
-            <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                onClick={() => setDeleteConfirmationOpen(false)}
-                disabled={isDeleting}
-                className="h-10 flex-1 rounded-xl border border-border bg-surface text-sm font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleDeleteProject()}
-                disabled={isDeleting}
-                className="h-10 flex-1 rounded-xl bg-danger text-sm font-semibold text-white"
-              >
-                {isDeleting ? "Deleting..." : "Delete"}
-              </button>
-            </div>
-          </div>
-        ) : (
+        <div className="project-actions">
+          {/* Continue editing */}
           <button
             type="button"
-            onClick={() => setDeleteConfirmationOpen(true)}
             disabled={isDeleting}
-            className="w-full rounded-xl border border-danger/30 bg-danger/10 px-5 py-3 text-sm font-medium text-danger transition hover:bg-danger/15 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Delete project
-          </button>
-        )}
+            onClick={(event) => {
+              if (
+                selectedFile &&
+                !window.confirm(
+                  "Open saved project? Unsaved changes in the current workspace will be lost.",
+                )
+              ) {
+                return;
+              }
 
+              openProject(
+                selected
+                  ? { ...conversation, selectedGenerationId: selected.id }
+                  : conversation,
+              );
+
+              event.currentTarget.closest("dialog")?.close();
+            }}
+            className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Open project →
+          </button>
+
+          {/* Delete project */}
+          {deleteConfirmationOpen ? (
+            <div
+              role="alertdialog"
+              aria-labelledby="delete-project-title"
+              className="rounded-2xl border border-danger/30 bg-danger/10 p-5"
+            >
+              <h4 id="delete-project-title" className="text-sm font-semibold">
+                Delete this project?
+              </h4>
+              <p className="mt-2 text-xs leading-5 text-muted">
+                This permanently removes the saved project and generated
+                versions from this browser.
+              </p>
+              <div className="mt-4 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirmationOpen(false)}
+                  disabled={isDeleting}
+                  className="h-10 flex-1 rounded-xl border border-border bg-surface text-sm font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteProject()}
+                  disabled={isDeleting}
+                  className="h-10 flex-1 rounded-xl bg-danger text-sm font-semibold text-white"
+                >
+                  {isDeleting ? "Deleting..." : "Delete"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setDeleteConfirmationOpen(true)}
+              disabled={isDeleting}
+              className="w-full rounded-xl border border-danger/30 bg-danger/10 px-5 py-3 text-sm font-medium text-danger transition hover:bg-danger/15 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Delete project
+            </button>
+          )}
+        </div>
         {/* Delete error */}
         {deleteError && (
           <p role="alert" className="text-sm text-red-600">
