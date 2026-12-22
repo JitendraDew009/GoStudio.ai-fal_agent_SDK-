@@ -1,37 +1,275 @@
-.page{min-height:100dvh;display:grid;grid-template-columns:37.5% 1fr;gap:3%;padding:1.45vw 1.35vw 1.45vw 3.4vw;font-size:clamp(16px,1.4vw,26px);max-width:2000px;width:100%;margin:auto}
-.page section{display:flex;flex-direction:column;padding:1vw 0 3vw}
-.page section>a{font-size:1.6em}
-.page form{margin:auto 0;padding-top:1em}
-.page h1{font-size:2.9em;font-weight:780;line-height:1.1;letter-spacing:-.04em}
-.page form>p{font-size:1.28em;color:var(--muted);margin:.16em 0 1.7em}
-.page form>label{display:block;font-weight:600;margin-top:1.25em}
-.page label span,.page form>div,.page form button,.page form>div label,.page aside div{display:flex;align-items:center;gap:.9em}
-.page label span{font-weight:400;margin-top:.4em;border:1px solid #808692;border-radius:.62em;padding:0 1em;height:2.86em;background:var(--sidebar)}
-.page label span:focus-within{border-color:var(--primary)}
-.page label svg{width:1.38em;height:1.38em}
-.page label span input{outline:none;min-width:0;flex:1}
-.page form>div{justify-content:space-between;font-size:.9em;margin-top:1.6em}
-.page input[type=checkbox]{accent-color:var(--primary);width:1.3em;height:1.3em}
-.page form>button{background:var(--primary);color:var(--background);font-size:1.2em;font-weight:650;justify-content:center;width:100%;border-radius:.6em;height:2.7em;margin-top:1.8em;gap:.5em}
-.page small{display:block;margin-top:1em;text-align:center}
-.page footer{text-align:center;margin-top:1.25em}
-.page footer a{color:var(--primary);font-weight:600;text-decoration:underline;text-underline-offset:.35em;margin-left:.35em}
-.page aside{position:relative;isolation:isolate;background:top center/100% auto no-repeat #0e0e10;color:white;display:flex;flex-direction:column;justify-content:flex-end;padding:5%;border-radius:1.8vw;border:1px solid #ffffff35;overflow:hidden}
-.page aside:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 69%,#0e0e10 84%)}
-.page h2{font-size:2em;font-weight:760;letter-spacing:-.03em}
-.page aside div{justify-content:space-between;margin-top:.5em}
-.page nav button{padding:.25em}
-.page nav button:after{content:"";display:block;width:.55em;height:.55em;background:#68696c;border-radius:100%}
-.page nav button[aria-pressed=true]:after{background:#23efc6}
-.page strong{padding:.75em;border:1px solid #ffffff80;border-radius:1em;background:#031c13de;text-align:center;font-size:1.18em}
-.page strong+div{justify-content:center;margin-top:1.6em}
-@media(min-width:901px){
-.page section:has(input[name=profile]){padding-bottom:1vw}
-.page form:has(input[name=profile])>label{margin-top:.9em}
-.page aside:has(strong):before{background:linear-gradient(transparent 60%,#05160e 78%)}
-.page aside:has(strong){background-color:#05160e}
+.page {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 37.5% 1fr;
+  gap: 3%;
+  padding: 1.45vw 1.35vw 1.45vw 3.4vw;
+  font-size: clamp(16px, 1.4vw, 26px);
+  max-width: 2000px;
+  width: 100%;
+  margin: auto;
 }
-@media(max-width:900px){
-.page{display:flex;flex-direction:column;max-width:550px;padding:6vw;gap:1.3em}
-.page section{display:contents}.page form{order:2;padding:0;margin:0}.page aside{height:clamp(145px,28dvh,290px);border-radius:18px;background-position:center 50%;background-size:cover}.page aside:before{background:linear-gradient(transparent 68%,#080b10c9)}.page aside div,.page aside h2,.page aside strong{display:none}.page h1{font-size:2em}.page form>p{font-size:1em;margin-bottom:1em}.page form>button{margin-top:1em}.page form>div{font-size:.82em}.page footer{font-size:.9em}
+.page section {
+  display: flex;
+  flex-direction: column;
+  padding: 1vw 0 3vw;
+}
+.page section > a {
+  font-size: 1.6em;
+}
+.page form {
+  margin: auto 0;
+  padding-top: 1em;
+}
+.page h1 {
+  font-size: 2.9em;
+  font-weight: 780;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+.page form > p {
+  font-size: 1.28em;
+  color: var(--muted);
+  margin: 0.16em 0 1.7em;
+}
+.page form > label {
+  display: block;
+  font-weight: 600;
+  margin-top: 1.25em;
+}
+.page label span,
+.page form > div,
+.page form button,
+.page form > div label,
+.page aside div {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+}
+.page label span {
+  font-weight: 400;
+  margin-top: 0.4em;
+  border: 1px solid #808692;
+  border-radius: 0.62em;
+  padding: 0 1em;
+  height: 2.86em;
+  background: var(--sidebar);
+}
+.page label span:focus-within {
+  border-color: var(--primary);
+}
+.page label svg {
+  width: 1.38em;
+  height: 1.38em;
+}
+.page label span input {
+  outline: none;
+  min-width: 0;
+  flex: 1;
+}
+.page form > div {
+  justify-content: space-between;
+  font-size: 0.9em;
+  margin-top: 1.6em;
+}
+.page input[type="checkbox"] {
+  accent-color: var(--primary);
+  width: 1.3em;
+  height: 1.3em;
+}
+.page form > button {
+  background: var(--primary);
+  color: var(--background);
+  font-size: 1.2em;
+  font-weight: 650;
+  justify-content: center;
+  width: 100%;
+  border-radius: 0.6em;
+  height: 2.7em;
+  margin-top: 1.8em;
+  gap: 0.5em;
+}
+.page small {
+  display: block;
+  margin-top: 1em;
+  text-align: center;
+}
+.page footer {
+  text-align: center;
+  margin-top: 1.25em;
+}
+.page footer a {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+  margin-left: 0.35em;
+}
+.page aside {
+  position: relative;
+  isolation: isolate;
+  background: top center/100% auto no-repeat #0e0e10;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 5%;
+  border-radius: 1.8vw;
+  border: 1px solid #ffffff35;
+  overflow: hidden;
+}
+.page aside:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(transparent 69%, #0e0e10 84%);
+}
+.page h2 {
+  font-size: 2em;
+  font-weight: 760;
+  letter-spacing: -0.03em;
+}
+.page aside div {
+  justify-content: space-between;
+  margin-top: 0.5em;
+}
+.page nav button {
+  padding: 0.25em;
+}
+.page nav button:after {
+  content: "";
+  display: block;
+  width: 0.55em;
+  height: 0.55em;
+  background: #68696c;
+  border-radius: 100%;
+}
+.page nav button[aria-pressed="true"]:after {
+  background: #23efc6;
+}
+.page strong {
+  padding: 0.75em;
+  border: 1px solid #ffffff80;
+  border-radius: 1em;
+  background: #031c13de;
+  text-align: center;
+  font-size: 1.18em;
+}
+.page strong + div {
+  justify-content: center;
+  margin-top: 1.6em;
+}
+@media (min-width: 901px) {
+  .page section:has(input[name="profile"]) {
+    padding-bottom: 1vw;
+  }
+  .page form:has(input[name="profile"]) > label {
+    margin-top: 0.9em;
+  }
+  .page aside:has(strong):before {
+    background: linear-gradient(transparent 60%, #05160e 78%);
+  }
+  .page aside:has(strong) {
+    background-color: #05160e;
+  }
+}
+@media (min-width: 901px) and (max-height: 680px), (min-width:901px) and (min-aspect-ratio: 17/10) {
+  .page {
+    font-size: clamp(13px,min(1.4vw,2.46dvh),22px);
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  .page aside{background-size:100% 86%;padding:3.3%}
+  .page aside:before{background:linear-gradient(transparent 72%,#0e0e10 85%)}
+  .page section {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .page form {
+    padding-top: 0.35em;
+  }
+  .page h1 {
+    font-size: 2.45em;
+    line-height: 1.08;
+  }
+  .page form > p {
+    font-size: 1.08em;
+    margin: 0.12em 0 0.75em;
+  }
+  .page form > label {
+    margin-top: 0.55em;
+  }
+  .page label span {
+    height: 2.8em;
+    margin-top: 0.3em;
+  }
+  .page form > div {
+    margin-top: 0.8em;
+  }
+  .page form > button {
+    height: 2.8em;
+    margin-top: 1em;
+  }
+  .page small {
+    line-height: 1.3;
+    margin-top: 0.5em;
+  }
+  .page footer {
+    margin-top: 0.65em;
+  }
+}
+@media(min-width:901px) and (max-height:540px){
+.page section:has(input[name="profile"]){padding:0}
+.page form:has(input[name="profile"])>label{margin-top:.4em}
+.page form>button{margin-top:.7em}
+.page label span{height:2.55em}
+.page form>p{margin-bottom:.4em}
+}
+@media (max-width: 900px) {
+  .page {
+    display: flex;
+    flex-direction: column;
+    max-width: 550px;
+    padding: 6vw;
+    gap: 1.3em;
+  }
+  .page section {
+    display: contents;
+  }
+  .page form {
+    order: 2;
+    padding: 0;
+    margin: 0;
+  }
+  .page aside {
+    height: clamp(145px, 28dvh, 290px);
+    border-radius: 18px;
+    background-position: center top;
+    background-size: cover;
+  }
+  .page aside:before {
+    background: linear-gradient(transparent 68%, #080b10c9);
+  }
+  .page aside div,
+  .page aside h2,
+  .page aside strong {
+    display: none;
+  }
+  .page h1 {
+    font-size: 2em;
+  }
+  .page form > p {
+    font-size: 1em;
+    margin-bottom: 1em;
+  }
+  .page form > button {
+    margin-top: 1em;
+  }
+  .page form > div {
+    font-size: 0.82em;
+  }
+  .page footer {
+    font-size: 0.9em;
+  }
 }

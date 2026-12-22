@@ -102,7 +102,9 @@ summary,
   background-size: 18px 18px;
 }
 
-.primary-gradient { background: var(--primary); }
+.primary-gradient {
+  background: var(--primary);
+}
 
 .brand-mark {
   background:
@@ -155,8 +157,27 @@ summary,
     transition-duration: 0.01ms !important;
   }
 }
-button:enabled,summary { cursor:pointer }
-[data-theme="light"] :is(.bg-primary,.primary-gradient) { color:white }
-[data-theme="light"] .bg-primary:hover { color:white }
-.wordmark { display:inline-flex;align-items:center;gap:.52em;font-weight:700;letter-spacing:-.03em;white-space:nowrap }
-.wordmark svg {width:1.3em;color:var(--primary);flex:none}
+button:enabled,
+summary {
+  cursor: pointer;
+}
+[data-theme="light"] :is(.bg-primary, .primary-gradient) {
+  color: white;
+}
+[data-theme="light"] .bg-primary:hover {
+  color: white;
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.52em;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.wordmark img {
+  width: 1.7em;
+  height:auto;
+  color: var(--primary);
+  flex: none;
+}

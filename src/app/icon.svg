@@ -1,0 +1,28 @@
+<svg version="1.2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+	<defs>
+		<linearGradient id="g1" x2="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(291,282,-282.022,291.023,113.25,114.375)">
+			<stop offset=".003" stop-color="#158b86"/>
+			<stop offset="1" stop-color="#383678"/>
+		</linearGradient>
+		<linearGradient id="g2" x2="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(0,272,-251,0,256,107.375)">
+			<stop offset=".003" stop-color="#e6fffa" stop-opacity=".35"/>
+			<stop offset="1" stop-color="#383678" stop-opacity="0"/>
+		</linearGradient>
+		<linearGradient id="g3" x2="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(296.872,192.641,-172.443,265.745,107.52,158.92)">
+			<stop offset="0" stop-color="#ffffff"/>
+			<stop offset="1" stop-color="#8dbac7"/>
+		</linearGradient>
+	</defs>
+	<style>
+		.s0 { fill: url(#g1);stroke: #a3cdd3;stroke-miterlimit:10;stroke-width: 5 } 
+		.s1 { fill: url(#g2) } 
+		.s2 { fill: #cbece8 } 
+		.s3 { fill: url(#g3) } 
+	</style>
+	<g id="Layer 1">
+		<path id="Shape 1" fill-rule="evenodd" class="s0" d="m256 483c-125.53 0-227-101.69-227-227.5 0-125.81 101.47-227.5 227-227.5 125.53 0 227 101.69 227 227.5 0 125.81-101.47 227.5-227 227.5z"/>
+		<path id="Shape 2" fill-rule="evenodd" class="s1" d="m235.25 107.38h43l101 272h-251z"/>
+		<path id="Shape 3" fill-rule="evenodd" class="s2" d="m237.25 75.38h39l11 24h-62z"/>
+		<path id="PS" fill-rule="evenodd" class="s3" d="m107.52 348.69l34.73-18.31 0.35-49.73h41.47c34.02 0 59.53-22.33 59.53-57.14v-3.72c0-34.82-24.45-57.15-59.53-57.15h-76.55zm35.08-99.93v-54.23h38.01c16.75 0 27.91 9.84 27.91 25.79v2.65c0 15.95-11.43 25.79-27.91 25.79zm190.04 103.65c43.06 0 70.43-23.39 70.43-57.41 0-34.02-26.31-47.84-65.91-56.34l-6.12-1.33c-22.32-4.79-32.69-11.43-32.69-25.25 0-13.82 9.84-22.33 31.1-22.33 21.26 0 34.29 8.51 34.29 29.77v7.97l36.51-17.12-1.96 9.15c0-40.4-28.97-60.6-68.84-60.6-39.87 0-65.65 20.2-65.65 54.22 0 34.02 22.59 47.04 61.13 55.55l6.11 1.33c23.93 5.31 37.48 10.63 37.48 26.05 0 14.88-11.96 25.51-35.88 25.51-23.92 0-38.54-11.16-38.54-33.49v-7.44l-38.1 15.72 3.55-8.28c0 40.4 30.03 64.32 73.09 64.32z"/>
+	</g>
+</svg>
