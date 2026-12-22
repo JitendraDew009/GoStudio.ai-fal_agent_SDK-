@@ -10,6 +10,7 @@ export type GenerationApiInput = {
   approved: boolean;
   platform?: Platform;
   mode?: GenerationMode;
+  operationId?: string;
   signal?: AbortSignal;
 };
 
@@ -151,7 +152,15 @@ export async function submitGenerationRequest(
       "Please select a valid target platform."
     );
   }
-
+  // Require an operation ID for live generation
+    if (
+    mode === "live" &&
+    !input.operationId?.trim()
+    ) {
+    throw new Error(
+        "Generation operation ID is required."
+    );
+    }
   // Prepare multipart request
   const formData = new FormData();
 
@@ -159,6 +168,14 @@ export async function submitGenerationRequest(
   formData.append("media", input.media);
   formData.append("approved", "true");
   formData.append("mode", mode);
+ 
+ // form data
+  if (input.operationId) {
+  formData.append(
+    "operationId",
+    input.operationId
+  );
+    }   
 
   if (input.platform) {
     formData.append("platform", input.platform);
@@ -188,6 +205,12 @@ export async function submitGenerationRequest(
       "Unable to connect to the server. Please try again."
     );
   }
+  // Handle duplicate generation
+    if (response.status === 409) {
+    throw new Error(
+        "This request was already submitted. Check your generation history before trying again."
+    );
+    }
 
   // Handle oversized uploads
   if (response.status === 413) {

@@ -6,6 +6,11 @@ import {
 } from "@/lib/falImageExecution";
 
 import {
+  reserveGeneration,
+  isValidOperationId,
+} from "@/lib/generationGuard";
+
+import {
   getOrCreateGenerationSession,
 } from "@/lib/generationSession";
 
@@ -55,6 +60,7 @@ export async function POST(request: Request) {
 
   const mode = formData.get("mode") ?? "mock";
   const platform = formData.get("platform");
+  const operationId = formData.get("operationId");
 
   // Validate execution mode
   if (mode !== "mock" && mode !== "live") {
@@ -231,6 +237,45 @@ export async function POST(request: Request) {
   // Associate generation with browser session
       const ownerId =
         await getOrCreateGenerationSession();
+  // Validate live generation operation ID
+if (
+  typeof operationId !== "string" ||
+  !isValidOperationId(operationId)
+) {
+  return Response.json(
+    {
+      error: "A valid generation operation ID is required.",
+    },
+    { status: 400 }
+  );
+}
+
+// Prevent duplicate paid submissions
+try {
+  const reserved = await reserveGeneration(
+    operationId
+  );
+
+  if (!reserved) {
+    return Response.json(
+      {
+        error:
+          "This generation request has already been submitted.",
+        code: "DUPLICATE_GENERATION",
+      },
+      { status: 409 }
+    );
+  }
+} catch {
+  return Response.json(
+    {
+      error:
+        "Unable to verify generation request safety.",
+    },
+    { status: 503 }
+  );
+}
+
   // Upload original product image
   let uploadedImage;
 
