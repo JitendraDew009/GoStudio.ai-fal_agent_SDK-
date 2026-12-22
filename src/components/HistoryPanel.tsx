@@ -22,8 +22,10 @@ type HistoryProject = {
 
 export default function HistoryPanel({
   library = false,
+  onUsePhoto,
 }: {
   library?: boolean;
+  onUsePhoto?: (file: File) => void;
 }) {
   const { openProject, clearProject } = useProject();
   const {
@@ -171,7 +173,7 @@ export default function HistoryPanel({
   }
 
   // Selected project details
-  if (library)
+  if (library && onUsePhoto)
     return (
       <div className="project-grid">
         {projects.flatMap(({ conversation, imageUrl, versions }) =>
@@ -182,6 +184,13 @@ export default function HistoryPanel({
               );
               const title =
                 conversation.title + " · " + (index ? "V" + index : "Original");
+              const fileName = index
+                ? media?.fileName ||
+                  "version-" +
+                    index +
+                    "." +
+                    (media?.blob?.type.split("/")[1] || "png")
+                : conversation.productImage.name;
               return (
                 <div
                   key={conversation.id + id}
@@ -191,28 +200,38 @@ export default function HistoryPanel({
                   conversation.productImage.type.startsWith("video/") ? (
                     <video controls src={url} className="h-52 w-full" />
                   ) : (
-                    <Image
-                      src={url}
-                      alt={title}
-                      unoptimized
-                      width={320}
-                      height={240}
-                      className="h-52 w-full object-contain"
-                    />
+                    <button
+                      type="button"
+                      aria-label={"Use " + title + " as product photo"}
+                      disabled={dirty}
+                      onClick={() => {
+                        const blob = media?.blob;
+                        onUsePhoto(
+                          blob
+                            ? new File([blob], fileName, { type: blob.type })
+                            : conversation.productImage,
+                        );
+                      }}
+                      className="group relative block w-full overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <Image
+                        src={url}
+                        alt={title}
+                        unoptimized
+                        width={320}
+                        height={240}
+                        className="h-52 w-full object-contain"
+                      />
+                      <span className="absolute bottom-2 right-2 rounded-lg bg-black/80 px-3 py-1.5 text-xs font-medium text-white transition group-hover:bg-primary group-hover:text-background group-focus-visible:bg-primary group-focus-visible:text-background">
+                        {dirty ? "Save first" : "Use photo"}
+                      </span>
+                    </button>
                   )}
                   <a
                     href={url}
                     className="block truncate border-t border-border p-4 text-primary"
                     title={title}
-                    download={
-                      index
-                        ? media?.fileName ||
-                          "version-" +
-                            index +
-                            "." +
-                            (media?.blob?.type.split("/")[1] || "png")
-                        : conversation.productImage.name
-                    }
+                    download={fileName}
                   >
                     ↓ {title}
                   </a>

@@ -134,7 +134,10 @@ function Workspace({
     }
 
     setError("");
-    if (await save()) selectProduct(file);
+    if (await save()) {
+      setPreset("");
+      selectProduct(file);
+    }
   }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -177,7 +180,7 @@ function Workspace({
               </h2>
               <p className="mt-1 text-sm text-muted">
                 {library
-                  ? "Download originals and versions from saved projects."
+                  ? "Select a photo to start a new edit, or download it below."
                   : "Continue a saved creative project."}
               </p>
             </div>
@@ -195,7 +198,17 @@ function Workspace({
             </button>
           </div>
           <div className="soft-scrollbar overflow-y-auto p-5 sm:p-6">
-            {isHistoryOpen && <HistoryPanel library={library} />}
+            {library && error && (
+              <p role="alert" className="mb-3 text-danger">
+                {error}
+              </p>
+            )}
+            {isHistoryOpen && (
+              <HistoryPanel
+                library={library}
+                onUsePhoto={handleProductSelection}
+              />
+            )}
           </div>
         </div>
       </dialog>
