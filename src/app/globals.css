@@ -2,13 +2,13 @@
 
 :root {
   color-scheme: dark;
-  --background: #0b0d11;
-  --sidebar: #101318;
-  --surface: #161a21;
+  --background: #080b10;
+  --sidebar: #0d1016;
+  --surface: #14181f;
   --surface-elevated: #1d222b;
   --surface-hover: #242a34;
   --border: #2a303a;
-  --primary: #20e3b2;
+  --primary: #23efc6;
   --primary-hover: #35eabe;
   --secondary: #568bff;
   --accent: #9767f6;
@@ -46,7 +46,7 @@
   --surface-elevated: #f1f4f7;
   --surface-hover: #e9eef3;
   --border: #dde3ea;
-  --primary: #087c64;
+  --primary: #006349;
   --primary-hover: #066a55;
   --secondary: #315fd4;
   --accent: #7549c8;
@@ -77,7 +77,7 @@ button,
 input,
 textarea,
 select {
-  font: inherit;
+  font-family: inherit;
 }
 
 button,
@@ -102,9 +102,7 @@ summary,
   background-size: 18px 18px;
 }
 
-.primary-gradient {
-  background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 55%, var(--accent) 100%);
-}
+.primary-gradient { background: var(--primary); }
 
 .brand-mark {
   background:
@@ -157,3 +155,8 @@ summary,
     transition-duration: 0.01ms !important;
   }
 }
+button:enabled,summary { cursor:pointer }
+[data-theme="light"] :is(.bg-primary,.primary-gradient) { color:white }
+[data-theme="light"] .bg-primary:hover { color:white }
+.wordmark { display:inline-flex;align-items:center;gap:.52em;font-weight:700;letter-spacing:-.03em;white-space:nowrap }
+.wordmark svg {width:1.3em;color:var(--primary);flex:none}

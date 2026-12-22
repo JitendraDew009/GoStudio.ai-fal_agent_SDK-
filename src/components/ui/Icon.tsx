@@ -2,7 +2,7 @@ import type { SVGProps } from "react";
 
 type IconName =
   | "sparkles"
-  | "plus"
+  | "mail" | "lock" | "arrow" | "user" | "plus"
   | "studio"
   | "projects"
   | "library"
@@ -26,6 +26,10 @@ type IconName =
 
 const paths: Record<IconName, React.ReactNode> = {
   sparkles: <><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3Z" /><path d="M5 14l.8 2.2L8 17l-2.2.8L5 20l-.8-2.2L2 17l2.2-.8L5 14Z" /><path d="M19 13l.7 1.8 1.8.7-1.8.7L19 18l-.7-1.8-1.8-.7 1.8-.7L19 13Z" /></>,
+  arrow: <path d="M3 12h18m-8-8 8 8-8 8"/>,
+  mail: <><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></>,
+  lock: <><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></>,
+  user: <><circle cx="12" cy="7" r="4"/><path d="M3 21a9 7 0 0 1 18 0Z"/></>,
   plus: <path d="M12 5v14M5 12h14" />,
   studio: <><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M3 9h18M9 21V9" /></>,
   projects: <><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5v-9Z" /><path d="M3 10h18" /></>,
