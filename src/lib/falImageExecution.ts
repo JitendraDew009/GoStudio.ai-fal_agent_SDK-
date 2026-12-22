@@ -5,25 +5,30 @@ import {
   type ImageEditRequestInput,
 } from "./falImageRequest";
 
-import {
-  validateGenerationPermission,
-} from "./falGeneration";
-
 const IMAGE_EDIT_ENDPOINT =
   "google/nano-banana-2.1/edit";
 
-// Validate direct execution permission
-function validateExecutionPermission(
+// Validate direct image generation permissions
+export function validateImageExecutionPermission(
   approved: boolean
 ): void {
-  validateGenerationPermission(approved);
+  if (typeof window !== "undefined") {
+    throw new Error("Server-side execution required.");
+  }
+
+  if (approved !== true) {
+    throw new Error("Generation approval is required.");
+  }
 
   if (
+    process.env.FAL_GENERATION_ENABLED !== "true" ||
     process.env.FAL_DIRECT_EDIT_ENABLED !== "true"
   ) {
-    throw new Error(
-      "Direct image editing is disabled."
-    );
+    throw new Error("Image generation is disabled.");
+  }
+
+  if (!process.env.FAL_KEY) {
+    throw new Error("Missing generation credentials.");
   }
 }
 
@@ -31,38 +36,54 @@ function validateExecutionPermission(
 export async function submitImageEdit(
   input: ImageEditRequestInput
 ) {
-  validateExecutionPermission(input.approved);
+  validateImageExecutionPermission(input.approved);
 
   const request = buildImageEditRequest(input);
 
-  // Verify approved endpoint
   if (request.endpoint !== IMAGE_EDIT_ENDPOINT) {
     throw new Error("Unauthorized generation model.");
   }
 
-  const client = getFalClient();
-
-  const response = await client.queue.submit(
-    IMAGE_EDIT_ENDPOINT,
+  const response = await fetch(
+    `https://queue.fal.run/${IMAGE_EDIT_ENDPOINT}`,
     {
-      input: request.input,
+      method: "POST",
+
+      headers: {
+        Authorization: `Key ${process.env.FAL_KEY}`,
+        "Content-Type": "application/json",
+        "X-Fal-No-Retry": "1",
+      },
+
+      body: JSON.stringify(request.input),
+
+      signal: AbortSignal.timeout(30000),
     }
   );
 
-  if (!response.request_id) {
+  if (!response.ok) {
     throw new Error(
-      "Generation request ID is missing."
+      `Image submission failed: ${response.status}`
     );
   }
 
+  const result = await response.json();
+
+  if (
+    typeof result.request_id !== "string" ||
+    !result.request_id.trim()
+  ) {
+    throw new Error("Generation request ID is missing.");
+  }
+
   return {
-    requestId: response.request_id,
+    requestId: result.request_id as string,
     endpoint: IMAGE_EDIT_ENDPOINT,
     provider: "fal" as const,
   };
 }
 
-// Check an existing generation request
+// Retrieve generation status
 export async function getImageEditStatus(
   requestId: string
 ) {

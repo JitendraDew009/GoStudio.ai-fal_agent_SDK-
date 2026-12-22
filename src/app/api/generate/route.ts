@@ -1,5 +1,14 @@
 import { buildFalGenerationRequest } from "@/lib/falRequestBuilder";
 
+import {
+  submitImageEdit,
+  validateImageExecutionPermission,
+} from "@/lib/falImageExecution";
+
+import { uploadProductImage } from "@/lib/falStorage";
+
+import type { Platform } from "@/types/creative";
+
 const allowedImageTypes = [
   "image/jpeg",
   "image/png",
@@ -11,8 +20,13 @@ const allowedVideoTypes = [
   "video/webm",
 ];
 
-const MAX_FILE_SIZE = 4_000_000;
+const platforms: Platform[] = [
+  "Instagram",
+  "Website",
+  "Marketplace",
+];
 
+const MAX_FILE_SIZE = 4_000_000;
 const MAX_PROMPT_LENGTH = 10000;
 
 export async function POST(request: Request) {
@@ -27,10 +41,20 @@ export async function POST(request: Request) {
     );
   }
 
-  // Read generation request
   const prompt = formData.get("prompt");
   const media = formData.get("media");
   const approved = formData.get("approved");
+
+  const mode = formData.get("mode") ?? "mock";
+  const platform = formData.get("platform");
+
+  // Validate execution mode
+  if (mode !== "mock" && mode !== "live") {
+    return Response.json(
+      { error: "Invalid generation mode." },
+      { status: 400 }
+    );
+  }
 
   // Validate approval
   if (approved !== "true") {
@@ -58,7 +82,7 @@ export async function POST(request: Request) {
     );
   }
 
-  // Validate uploaded media
+  // Validate media
   if (!(media instanceof File) || media.size === 0) {
     return Response.json(
       { error: "A valid media file is required." },
@@ -73,10 +97,13 @@ export async function POST(request: Request) {
     );
   }
 
-  // Detect supported media type
-  const isImage = allowedImageTypes.includes(media.type);
+  const isImage = allowedImageTypes.includes(
+    media.type
+  );
 
-  const isVideo = allowedVideoTypes.includes(media.type);
+  const isVideo = allowedVideoTypes.includes(
+    media.type
+  );
 
   if (!isImage && !isVideo) {
     return Response.json(
@@ -87,64 +114,156 @@ export async function POST(request: Request) {
 
   const mediaType = isImage ? "image" : "video";
 
-  // Keep live execution disabled in this milestone
-  if (process.env.FAL_AGENT_MODE === "live") {
+  // Mock generation
+  if (mode === "mock") {
+    try {
+      const requestId = crypto.randomUUID();
+
+      const preparedRequest = buildFalGenerationRequest({
+        conversationId: `mock-${requestId}`,
+        prompt: prompt.trim(),
+        mediaUrl: "https://example.com/mock-media",
+        mediaType,
+        mimeType: media.type,
+      });
+
+      return Response.json({
+        success: true,
+        requestId,
+        status: "ready",
+        provider: "local",
+        mock: true,
+
+        message:
+          "Generation request validated successfully. No AI media has been generated.",
+
+        media: {
+          name: media.name,
+          type: media.type,
+          size: media.size,
+          mediaType,
+        },
+
+        requestPrepared: Boolean(preparedRequest),
+
+        generatedMedia: [],
+      });
+    } catch {
+      return Response.json(
+        {
+          error: "Unable to prepare generation request.",
+        },
+        { status: 500 }
+      );
+    }
+  }
+
+  // Block hosted live generation until authentication
+  // and usage controls are implemented
+  if (process.env.NODE_ENV !== "development") {
     return Response.json(
       {
-        error: "Live generation is not enabled yet.",
+        error: "Live generation is unavailable.",
       },
-      { status: 503 }
+      { status: 403 }
     );
   }
 
-  try {
-    const requestId = crypto.randomUUID();
+  // Restrict development requests to the local app
+  const origin = request.headers.get("origin");
 
-    // Validate SDK request structure locally
-    const preparedRequest = buildFalGenerationRequest({
-      conversationId: `mock-${requestId}`,
+  if (
+    origin !== "http://localhost:3000" &&
+    origin !== "http://127.0.0.1:3000"
+  ) {
+    return Response.json(
+      { error: "Unauthorized request origin." },
+      { status: 403 }
+    );
+  }
 
-      prompt: prompt.trim(),
-
-      mediaUrl: "https://example.com/mock-media",
-
-      mediaType,
-
-      mimeType: media.type,
-    });
-
-    // Return mock generation acknowledgement
-    return Response.json({
-      success: true,
-
-      requestId,
-
-      status: "ready",
-
-      provider: "local",
-
-      mock: true,
-
-      message:
-        "Generation request validated successfully. No AI media has been generated.",
-
-      media: {
-        name: media.name,
-        type: media.type,
-        size: media.size,
-        mediaType,
+  // Candidate key supports image generation only
+  if (!isImage) {
+    return Response.json(
+      {
+        error: "Live video generation is unavailable.",
       },
+      { status: 400 }
+    );
+  }
 
-      requestPrepared: Boolean(preparedRequest),
+  // Validate creative platform
+  const selectedPlatform = platforms.find(
+    (item) => item === platform
+  );
 
-      generatedMedia: [],
-    });
+  if (!selectedPlatform) {
+    return Response.json(
+      { error: "Invalid target platform." },
+      { status: 400 }
+    );
+  }
+
+  // Check permissions before uploading any media
+  try {
+    validateImageExecutionPermission(true);
   } catch {
     return Response.json(
       {
-        error: "Unable to prepare generation request.",
+        error: "Live image generation is disabled.",
       },
-      { status: 500 }
+      { status: 403 }
+    );
+  }
+
+  // Upload original product image
+  let uploadedImage;
+
+  try {
+    uploadedImage = await uploadProductImage(
+      media,
+      crypto.randomUUID()
+    );
+  } catch {
+    return Response.json(
+      {
+        error: "Unable to upload product image.",
+      },
+      { status: 502 }
+    );
+  }
+
+  // Submit image generation
+  try {
+    const generation = await submitImageEdit({
+      prompt: prompt.trim(),
+      imageUrl: uploadedImage.url,
+      platform: selectedPlatform,
+      approved: true,
+    });
+
+    return Response.json(
+      {
+        success: true,
+        requestId: generation.requestId,
+        status: "queued",
+        provider: "fal",
+        mock: false,
+
+        message:
+          "Your advertisement request has been submitted.",
+
+        generatedMedia: [],
+      },
+      { status: 202 }
+    );
+  } catch {
+    return Response.json(
+      {
+        error:
+          "Generation submission could not be confirmed. Check existing requests before retrying.",
+      },
+      { status: 502 }
     );
   }
 }
