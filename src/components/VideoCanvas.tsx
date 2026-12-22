@@ -64,6 +64,7 @@ export default function VideoCanvas({
           onLoadedMetadata={(event) => {
             const video = event.currentTarget;
 
+            setError("");
             setDuration(video.duration);
 
             setResolution(
@@ -119,7 +120,7 @@ export default function VideoCanvas({
           <p className="mt-1 text-sm font-medium">
             {duration
               ? formatDuration(duration)
-              : "Loading..."}
+              : error ? "Unavailable" : "Loading..."}
           </p>
         </div>
 
@@ -129,7 +130,7 @@ export default function VideoCanvas({
           </p>
 
           <p className="mt-1 text-sm font-medium">
-            {resolution || "Loading..."}
+            {resolution || (error ? "Unavailable" : "Loading...")}
           </p>
         </div>
       </div>
@@ -153,7 +154,7 @@ export default function VideoCanvas({
       </div>
 
       {/* Current feature availability */}
-      <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+      {!error && resolution && <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
         <p className="text-sm font-medium text-primary">
           Video loaded successfully
         </p>
@@ -162,7 +163,7 @@ export default function VideoCanvas({
           Your video is available for local preview.
           AI video editing is currently unavailable.
         </p>
-      </div>
+      </div>}
     </section>
   );
 }
