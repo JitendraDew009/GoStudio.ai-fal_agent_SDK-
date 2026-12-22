@@ -9,17 +9,14 @@ import {
   type ReactNode,
 } from "react";
 
+import { useEdits } from "./useEdits";
 import { useProject } from "@/context/ProjectContext";
 
 import type { GeneratedMedia } from "@/types/generation";
 
-type PreviewStatus =
-  | "idle"
-  | "generating"
-  | "completed"
-  | "failed";
+type PreviewStatus = "idle" | "generating" | "completed" | "failed";
 
-type PreviewContextType = {
+type PreviewContextType = ReturnType<typeof useEdits> & {
   generatedUrl: string | null;
 
   generatedMedia: GeneratedMedia[];
@@ -30,10 +27,7 @@ type PreviewContextType = {
 
   startGeneration: () => void;
 
-  completeGeneration: (
-    media: GeneratedMedia,
-    url: string
-  ) => void;
+  completeGeneration: (media: GeneratedMedia, url: string) => void;
 
   failGeneration: () => void;
 
@@ -41,49 +35,51 @@ type PreviewContextType = {
 
   resetGeneration: () => void;
 
-  selectGeneratedMedia: (
-    media: GeneratedMedia,
-    url: string
-  ) => void;
+  selectGeneratedMedia: (media: GeneratedMedia, url: string) => void;
 };
 
-const PreviewContext =
-  createContext<PreviewContextType | null>(null);
+const PreviewContext = createContext<PreviewContextType | null>(null);
 
-export function PreviewProvider({
-  children,
-}: {
-  children: ReactNode;
-}) {
-  const {
-    activeProject,
-    restoredMediaUrl,
-  } = useProject();
+export function PreviewProvider({ children }: { children: ReactNode }) {
+  const { activeProject, restoredMediaUrl, restoredMedia } = useProject();
 
   // Restore generated media history
-  const [generatedMedia, setGeneratedMedia] =
-    useState<GeneratedMedia[]>(
-      activeProject?.generatedMedia ?? []
-    );
+  const [generatedMedia, setGeneratedMedia] = useState<GeneratedMedia[]>(
+    activeProject?.generatedMedia ?? [],
+  );
 
   // Restore latest image preview
-  const [generatedUrl, setGeneratedUrl] =
-    useState<string | null>(
-      restoredMediaUrl ?? null
-    );
+  const [generatedUrl, setGeneratedUrl] = useState<string | null>(
+    restoredMediaUrl ?? null,
+  );
 
-  const [status, setStatus] =
-    useState<PreviewStatus>(
-      restoredMediaUrl ? "completed" : "idle"
-    );
+  const [status, setStatus] = useState<PreviewStatus>(
+    restoredMediaUrl ? "completed" : "idle",
+  );
 
-  const [selectedMediaId, setSelectedMediaId] =
-    useState<string | null>(
-      activeProject?.selectedGenerationId ??
-      (activeProject?.generatedMedia ?? []).at(-1)?.id ??
-      null
-    );
-
+  const edits = useEdits(
+    activeProject,
+    restoredMedia?.id ?? null,
+    status === "generating",
+  );
+  const {
+    edit,
+    current: { selectedMediaId },
+  } = edits;
+  function travel(direction: "undo" | "redo") {
+    const target = direction === "undo" ? edits.undo : edits.redo;
+    if (!target) return;
+    if (target.selectedMediaId !== selectedMediaId) {
+      const media = generatedMedia.find(
+        (item) => item.id === target.selectedMediaId,
+      );
+      setGeneratedUrl(
+        media?.blob ? URL.createObjectURL(media.blob) : (media?.url ?? null),
+      );
+      setStatus(media ? "completed" : "idle");
+    }
+    edits.travel(direction);
+  }
   // Release locally created preview URLs
   useEffect(() => {
     if (
@@ -107,16 +103,13 @@ export function PreviewProvider({
   // Store completed generation
   const completeGeneration = useCallback(
     (media: GeneratedMedia, url: string) => {
-      setGeneratedMedia((previous) => [
-        ...previous,
-        media,
-      ]);
+      setGeneratedMedia((previous) => [...previous, media]);
 
       setGeneratedUrl(url);
-      setSelectedMediaId(media.id);
+      edit({ selectedMediaId: media.id });
       setStatus("completed");
     },
-    []
+    [edit],
   );
 
   // Handle generation failure
@@ -132,22 +125,24 @@ export function PreviewProvider({
   // Reset preview without deleting history
   const resetGeneration = useCallback(() => {
     setGeneratedUrl(null);
-    setSelectedMediaId(null);
+    edit({ selectedMediaId: null });
     setStatus("idle");
-  }, []);
+  }, [edit]);
 
   const selectGeneratedMedia = useCallback(
     (media: GeneratedMedia, url: string) => {
       setGeneratedUrl(url);
-      setSelectedMediaId(media.id);
+      edit({ selectedMediaId: media.id });
       setStatus("completed");
     },
-    []
+    [edit],
   );
 
   return (
     <PreviewContext.Provider
       value={{
+        ...edits,
+        travel,
         generatedUrl,
         generatedMedia,
         selectedMediaId,
@@ -169,9 +164,7 @@ export function usePreview() {
   const context = useContext(PreviewContext);
 
   if (!context) {
-    throw new Error(
-      "usePreview must be used inside PreviewProvider"
-    );
+    throw new Error("usePreview must be used inside PreviewProvider");
   }
 
   return context;

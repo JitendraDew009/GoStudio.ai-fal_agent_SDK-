@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+import { usePreview } from "@/context/PreviewContext";
 import Appearance from "./Appearance";
 import Wordmark from "../ui/Wordmark";
 import { useSyncExternalStore } from "react";
@@ -20,6 +22,26 @@ export default function StudioHeader({
   title,
   onOpenProjects,
 }: StudioHeaderProps) {
+  const { travel, canUndo, canRedo } = usePreview();
+  useEffect(() => {
+    function keydown(e: KeyboardEvent) {
+      if (
+        !(e.ctrlKey || e.metaKey) ||
+        e.altKey ||
+        e.defaultPrevented ||
+        document.querySelector("dialog[open]") ||
+        (e.target instanceof Element &&
+          e.target.closest("input,textarea,[contenteditable]"))
+      )
+        return;
+      const k = e.key.toLowerCase();
+      if (k !== "z" && k !== "y") return;
+      e.preventDefault();
+      travel(k === "y" || e.shiftKey ? "redo" : "undo");
+    }
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  }, [travel]);
   const router = useRouter();
   const name = useSyncExternalStore(
     subscribeProfile,
@@ -63,6 +85,34 @@ export default function StudioHeader({
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2">
+        {title &&
+          (["undo", "redo"] as const).map((action) => (
+            <button
+              key={action}
+              title={
+                action === "undo" ? "Undo (Ctrl+Z)" : "Redo (Ctrl+Shift+Z)"
+              }
+              aria-label={action === "undo" ? "Undo" : "Redo"}
+              disabled={action === "undo" ? !canUndo : !canRedo}
+              className="grid size-8 place-items-center rounded-lg hover:bg-surface-hover disabled:opacity-35 sm:size-9"
+              onClick={() => travel(action)}
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={action === "redo" ? "-scale-x-100" : ""}
+                aria-hidden="true"
+              >
+                <path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3" />
+              </svg>
+            </button>
+          ))}
         <Appearance />
         <button
           type="button"

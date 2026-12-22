@@ -5,7 +5,7 @@ import SaveProjectButton from "./SaveProjectButton";
 import { useProject } from "@/context/ProjectContext";
 import type { GenerationState } from "@/types/generation";
 import type { ConversationMessage } from "@/types/conversation";
-import { useReducer, useState, useCallback } from "react";
+import { useReducer, useCallback } from "react";
 import GenerationApproval from "./GenerationApproval";
 import { buildGenerationPrompt, extractRefinements } from "@/lib/promptBuilder";
 import { initialCreativeBrief, type CreativeBrief } from "@/types/creative";
@@ -32,16 +32,22 @@ export default function ClarificationPanel({
   falConversationId,
 }: ClarificationPanelProps) {
   // Creative brief state
-  const { activeProject, previewUrl } = useProject();
+  const { previewUrl } = useProject();
   const { generatedUrl } = usePreview();
 
-  const [briefState, setBrief] = useState<CreativeBrief>(
-    activeProject?.brief ?? {
-      ...initialCreativeBrief,
-      prompt,
-    },
-  );
-
+  const {
+    current: { briefState, confirmed },
+    edit,
+    setConfirming,
+  } = usePreview();
+  function setBrief(
+    value: CreativeBrief | ((prev: CreativeBrief) => CreativeBrief),
+  ) {
+    edit({
+      briefState: typeof value === "function" ? value(briefState) : value,
+      confirmed: false,
+    });
+  }
   const conversationText = messages
     .filter((item) => item.role === "user")
     .map((item) => item.content)
@@ -66,18 +72,13 @@ export default function ClarificationPanel({
           : briefState.style,
   };
 
-  const restoredGeneration: GenerationState = activeProject?.generationPrompt
-    ? {
-        status: "ready",
-        prompt: activeProject.generationPrompt,
-      }
-    : initialGenerationState;
-
-  const [generation, dispatch] = useReducer(
+  const [transient, dispatch] = useReducer(
     generationReducer,
-    restoredGeneration,
+    initialGenerationState,
   );
-
+  const generation: GenerationState = confirmed
+    ? { status: "ready", prompt: "" }
+    : transient;
   // Extract follow-up instructions
   const refinements = extractRefinements(messages);
 
@@ -139,6 +140,7 @@ export default function ClarificationPanel({
       return;
     }
 
+    setConfirming(true);
     dispatch({ type: "PREPARE" });
 
     try {
@@ -171,16 +173,15 @@ export default function ClarificationPanel({
         throw new Error("Invalid generation instructions.");
       }
 
-      // Successfully prepared
-      dispatch({
-        type: "READY",
-        prompt: data.generationPrompt,
-      });
+      edit({ confirmed: true });
+      dispatch({ type: "RESET" });
     } catch (error) {
       dispatch({
         type: "FAIL",
         error: error instanceof Error ? error.message : "Something went wrong.",
       });
+    } finally {
+      setConfirming(false);
     }
   }
 

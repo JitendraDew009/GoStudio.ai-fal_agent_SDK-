@@ -1,72 +1,54 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useMemo,useEffect, useRef, useState } from "react";
 
-import type {
-  ConversationMessage,
-} from "@/types/conversation";
+import type { ConversationMessage } from "@/types/conversation";
 
 type VideoChatPanelProps = {
   selectedFile: File;
 };
+import { usePreview } from "@/context/PreviewContext";
 import SaveVideoProjectButton from "./SaveVideoProjectButton";
 
 const suggestions = [
   {
     title: "Cinematic product advertisement",
-    description:
-      "Create a premium commercial with cinematic lighting.",
+    description: "Create a premium commercial with cinematic lighting.",
     prompt:
       "Transform this video into a cinematic product advertisement with premium lighting and smooth transitions.",
   },
   {
     title: "Instagram Reel",
-    description:
-      "Create a short vertical promotional video.",
+    description: "Create a short vertical promotional video.",
     prompt:
       "Create an engaging Instagram Reel with dynamic pacing and a vertical 9:16 composition.",
   },
   {
     title: "Background enhancement",
-    description:
-      "Improve the background and visual appearance.",
+    description: "Improve the background and visual appearance.",
     prompt:
       "Enhance the background while preserving the original product, motion and visual identity.",
   },
   {
     title: "Color grading",
-    description:
-      "Improve colors, lighting and contrast.",
+    description: "Improve colors, lighting and contrast.",
     prompt:
       "Apply professional cinematic color grading with balanced contrast and natural highlights.",
   },
 ];
 
-export default function VideoChatPanel({
-  selectedFile,
-}: VideoChatPanelProps) {
+export default function VideoChatPanel({ selectedFile }: VideoChatPanelProps) {
   const [message, setMessage] = useState("");
 
-  const [messages, setMessages] = useState<
-    ConversationMessage[]
-  >([]);
-
-  const [isLoading, setIsLoading] = useState(false);
-
+  const { current, pending, setPending, edit } = usePreview();
+  const messages = useMemo(()=>pending ? [...current.messages, pending] : current.messages,[pending,current.messages]);
+  const isLoading = !!pending;
   const messagesRef = useRef<HTMLDivElement>(null);
 
-  const timerRef = useRef<
-    ReturnType<typeof setTimeout> | null
-  >(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Extract video editing instructions
-  const instructions = messages.filter(
-    (item) => item.role === "user"
-  );
+  const instructions = messages.filter((item) => item.role === "user");
 
   // Scroll to latest message
   useEffect(() => {
@@ -87,9 +69,7 @@ export default function VideoChatPanel({
   }, []);
 
   // Submit video editing instructions
-  function handleSubmit(
-    event: React.SubmitEvent<HTMLFormElement>
-  ) {
+  function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const trimmedMessage = message.trim();
@@ -105,14 +85,7 @@ export default function VideoChatPanel({
       createdAt: new Date().toISOString(),
     };
 
-    setMessages((previous) => [
-      ...previous,
-      userMessage,
-    ]);
-
-    setMessage("");
-    setIsLoading(true);
-
+    setPending(userMessage);
     // Simulate assistant response
     timerRef.current = setTimeout(() => {
       const assistantMessage: ConversationMessage = {
@@ -127,20 +100,15 @@ export default function VideoChatPanel({
         createdAt: new Date().toISOString(),
       };
 
-      setMessages((previous) => [
-        ...previous,
-        assistantMessage,
-      ]);
-
-      setIsLoading(false);
-
+      edit({ messages: [...messages, userMessage, assistantMessage] });
+      setMessage("");
+      setPending(null);
       timerRef.current = null;
     }, 700);
   }
 
   return (
     <aside className="flex min-h-0 min-w-0 flex-col border-t border-border bg-surface p-6 lg:border-t-0 lg:border-l lg:p-8">
-
       {/* Header */}
       <div>
         <h2 className="text-xl font-semibold tracking-tight">
@@ -152,10 +120,7 @@ export default function VideoChatPanel({
         </p>
 
         <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5">
-          <span
-            aria-hidden="true"
-            className="text-xs text-primary"
-          >
+          <span aria-hidden="true" className="text-xs text-primary">
             ▶
           </span>
 
@@ -170,7 +135,6 @@ export default function VideoChatPanel({
         ref={messagesRef}
         className="mt-6 min-h-0 flex-1 space-y-4 overflow-y-auto"
       >
-
         {/* Video suggestions */}
         {messages.length === 0 && (
           <div className="space-y-3">
@@ -178,14 +142,10 @@ export default function VideoChatPanel({
               <button
                 key={suggestion.title}
                 type="button"
-                onClick={() =>
-                  setMessage(suggestion.prompt)
-                }
+                onClick={() => setMessage(suggestion.prompt)}
                 className="w-full rounded-xl border border-border p-4 text-left transition hover:border-primary hover:bg-primary/5"
               >
-                <p className="text-sm font-medium">
-                  {suggestion.title}
-                </p>
+                <p className="text-sm font-medium">{suggestion.title}</p>
 
                 <p className="mt-1 text-xs leading-5 text-muted">
                   {suggestion.description}
@@ -200,9 +160,7 @@ export default function VideoChatPanel({
           <div
             key={item.id}
             className={`flex ${
-              item.role === "user"
-                ? "justify-end"
-                : "justify-start"
+              item.role === "user" ? "justify-end" : "justify-start"
             }`}
           >
             <div
@@ -218,9 +176,7 @@ export default function VideoChatPanel({
                 </p>
               )}
 
-              <p className="whitespace-pre-wrap break-words">
-                {item.content}
-              </p>
+              <p className="whitespace-pre-wrap break-words">{item.content}</p>
             </div>
           </div>
         ))}
@@ -232,7 +188,6 @@ export default function VideoChatPanel({
             className="flex w-fit items-center gap-2 rounded-2xl bg-background px-4 py-3 text-sm text-muted"
           >
             <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />
-
             Preparing instructions...
           </div>
         )}
@@ -240,7 +195,6 @@ export default function VideoChatPanel({
         {/* Video editing instructions */}
         {instructions.length > 0 && !isLoading && (
           <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5">
-
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-sm font-semibold text-primary">
                 Video editing instructions
@@ -253,10 +207,7 @@ export default function VideoChatPanel({
 
             <ol className="mt-4 space-y-4">
               {instructions.map((instruction, index) => (
-                <li
-                  key={instruction.id}
-                  className="flex items-start gap-3"
-                >
+                <li key={instruction.id} className="flex items-start gap-3">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-medium text-primary">
                     {index + 1}
                   </span>
@@ -270,14 +221,14 @@ export default function VideoChatPanel({
 
             <div className="mt-5 border-t border-primary/20 pt-4">
               <p className="text-xs leading-5 text-muted">
-                Your instructions are ready for review.
-                Add another message to refine them.
+                Your instructions are ready for review. Add another message to
+                refine them.
               </p>
               <SaveVideoProjectButton
                 selectedFile={selectedFile}
                 messages={messages}
                 isLoading={isLoading}
-                />
+              />
             </div>
           </div>
         )}
@@ -286,9 +237,8 @@ export default function VideoChatPanel({
       {/* Mock mode notice */}
       <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-3">
         <p className="text-xs leading-5 text-amber-800">
-          Mock mode · Instructions only. Your video
-          has not been edited or uploaded to an AI
-          service.
+          Mock mode · Instructions only. Your video has not been edited or
+          uploaded to an AI service.
         </p>
       </div>
 
@@ -298,10 +248,8 @@ export default function VideoChatPanel({
         className="mt-4 rounded-2xl border border-border bg-surface p-4 transition focus-within:border-primary"
       >
         <textarea
-          value={message}
-          onChange={(event) =>
-            setMessage(event.target.value)
-          }
+          value={isLoading ? "" : message}
+          onChange={(event) => setMessage(event.target.value)}
           placeholder="Describe your video edit..."
           aria-label="Video editing instructions"
           disabled={isLoading}
@@ -310,7 +258,6 @@ export default function VideoChatPanel({
         />
 
         <div className="mt-3 flex items-center justify-between gap-3">
-
           <span
             title={selectedFile.name}
             className="min-w-0 truncate text-xs text-muted"
@@ -320,9 +267,7 @@ export default function VideoChatPanel({
 
           <button
             type="submit"
-            disabled={
-              !message.trim() || isLoading
-            }
+            disabled={!message.trim() || isLoading}
             className="shrink-0 rounded-lg bg-primary px-5 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {isLoading ? "Sending..." : "Send ↑"}

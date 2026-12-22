@@ -174,133 +174,133 @@ export default function StudioWorkspace() {
   }
 
   return (
-    <div className="workspace flex h-dvh min-h-0 overflow-hidden bg-background">
-      <AppSidebar
-        key={String(isHistoryOpen) + projectTitle}
-        collapsed={sidebarCollapsed}
-        onToggle={toggleSidebar}
-        onNewProject={handleNewProject}
-        onLibrary={() => {
-          openHistory();
-          setLibrary(true);
-        }}
-        onOpenProjects={openHistory}
-        onOpenProject={(project) => {
-          if (
-            selectedFile &&
-            !window.confirm("Open this project and discard unsaved changes?")
-          )
-            return;
-          closeHistory();
-          openProject(project);
-        }}
-      />
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        {selectedFile && error && (
-          <div
-            role="alert"
-            className="bg-danger/10 p-2 text-center text-danger"
-          >
-            {error}
-          </div>
-        )}
-        <StudioHeader
-          title={selectedFile ? projectTitle : ""}
+    <PreviewProvider key={previewUrl}>
+      <div className="workspace flex h-dvh min-h-0 overflow-hidden bg-background">
+        <AppSidebar
+          key={String(isHistoryOpen) + projectTitle}
+          collapsed={sidebarCollapsed}
+          onToggle={toggleSidebar}
+          onNewProject={handleNewProject}
+          onLibrary={() => {
+            openHistory();
+            setLibrary(true);
+          }}
           onOpenProjects={openHistory}
+          onOpenProject={(project) => {
+            if (
+              selectedFile &&
+              !window.confirm("Open this project and discard unsaved changes?")
+            )
+              return;
+            closeHistory();
+            openProject(project);
+          }}
         />
 
-        {!selectedFile || !previewUrl ? (
-          <main tabIndex={-1} className="start-screen soft-scrollbar">
-            <section>
-              <h1 className="hidden sm:block">
-                Create your next <span>product ad.</span>
-              </h1>
-              <h1 className="sm:hidden">Start a project</h1>
-              <p>Upload a product photo and describe your idea.</p>
-              <ProductUpload
-                selectedFile={selectedFile}
-                previewUrl={previewUrl}
-                error={error}
-                onFileChange={handleFileChange}
-                onFileSelect={handleProductSelection}
-                onUrlImport={handleProductSelection}
-                onRemove={handleRemove}
-              />
-              <div className="lg:hidden">
-                <RecentProjects
-                  key={String(isHistoryOpen)}
-                  onOpen={openProject}
-                  onViewAll={openHistory}
-                />
-              </div>
-              <div className="preset-row">
-                {[
-                  "Premium studio",
-                  "Instagram campaign",
-                  "Minimal listing",
-                ].map((item, i) => (
-                  <button
-                    key={item}
-                    aria-pressed={preset === item}
-                    onClick={() => setPreset(preset === item ? "" : item)}
-                  >
-                    <Icon
-                      name={i === 0 ? "sparkles" : i === 1 ? "image" : "grid"}
-                    />
-                    {item}
-                  </button>
-                ))}
-              </div>
-              <div className="mt-6 flex flex-wrap justify-center gap-5">
-                <button
-                  onClick={async () => {
-                    try {
-                      openProject(await sampleProject());
-                    } catch {
-                      setError("Unable to load the sample photos.");
-                    }
-                  }}
-                >
-                  Explore sample project →
-                </button>
-                <button
-                  className="text-muted"
-                  onClick={() => videoDialog.current?.showModal()}
-                >
-                  Upload video
-                </button>
-              </div>
-              <dialog
-                ref={videoDialog}
-                aria-label="Upload video"
-                className="m-auto w-[92%] max-w-lg rounded-2xl bg-sidebar p-4 text-foreground backdrop:bg-black/70"
-              >
-                <form method="dialog" className="mb-2 text-right">
-                  <button aria-label="Close video upload">×</button>
-                </form>
-                <VideoUpload
-                  onVideoSelect={(file) => {
-                    setError("");
-                    selectProduct(file);
-                  }}
-                />
-              </dialog>
-            </section>
-          </main>
-        ) : selectedFile.type.startsWith("video/") ? (
-          <main className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1.8fr)_minmax(340px,400px)]">
-            <div className="soft-scrollbar min-h-0 min-w-0 overflow-y-auto">
-              <VideoCanvas
-                file={selectedFile}
-                previewUrl={previewUrl}
-                onRemove={handleRemove}
-              />
+        <div className="flex min-w-0 flex-1 flex-col">
+          {selectedFile && error && (
+            <div
+              role="alert"
+              className="bg-danger/10 p-2 text-center text-danger"
+            >
+              {error}
             </div>
-            <VideoChatPanel selectedFile={selectedFile} />
-          </main>
-        ) : (
-          <PreviewProvider key={previewUrl}>
+          )}
+          <StudioHeader
+            title={selectedFile ? projectTitle : ""}
+            onOpenProjects={openHistory}
+          />
+
+          {!selectedFile || !previewUrl ? (
+            <main tabIndex={-1} className="start-screen soft-scrollbar">
+              <section>
+                <h1 className="hidden sm:block">
+                  Create your next <span>product ad.</span>
+                </h1>
+                <h1 className="sm:hidden">Start a project</h1>
+                <p>Upload a product photo and describe your idea.</p>
+                <ProductUpload
+                  selectedFile={selectedFile}
+                  previewUrl={previewUrl}
+                  error={error}
+                  onFileChange={handleFileChange}
+                  onFileSelect={handleProductSelection}
+                  onUrlImport={handleProductSelection}
+                  onRemove={handleRemove}
+                />
+                <div className="lg:hidden">
+                  <RecentProjects
+                    key={String(isHistoryOpen)}
+                    onOpen={openProject}
+                    onViewAll={openHistory}
+                  />
+                </div>
+                <div className="preset-row">
+                  {[
+                    "Premium studio",
+                    "Instagram campaign",
+                    "Minimal listing",
+                  ].map((item, i) => (
+                    <button
+                      key={item}
+                      aria-pressed={preset === item}
+                      onClick={() => setPreset(preset === item ? "" : item)}
+                    >
+                      <Icon
+                        name={i === 0 ? "sparkles" : i === 1 ? "image" : "grid"}
+                      />
+                      {item}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-6 flex flex-wrap justify-center gap-5">
+                  <button
+                    onClick={async () => {
+                      try {
+                        openProject(await sampleProject());
+                      } catch {
+                        setError("Unable to load the sample photos.");
+                      }
+                    }}
+                  >
+                    Explore sample project →
+                  </button>
+                  <button
+                    className="text-muted"
+                    onClick={() => videoDialog.current?.showModal()}
+                  >
+                    Upload video
+                  </button>
+                </div>
+                <dialog
+                  ref={videoDialog}
+                  aria-label="Upload video"
+                  className="m-auto w-[92%] max-w-lg rounded-2xl bg-sidebar p-4 text-foreground backdrop:bg-black/70"
+                >
+                  <form method="dialog" className="mb-2 text-right">
+                    <button aria-label="Close video upload">×</button>
+                  </form>
+                  <VideoUpload
+                    onVideoSelect={(file) => {
+                      setError("");
+                      selectProduct(file);
+                    }}
+                  />
+                </dialog>
+              </section>
+            </main>
+          ) : selectedFile.type.startsWith("video/") ? (
+            <main className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1.8fr)_minmax(340px,400px)]">
+              <div className="soft-scrollbar min-h-0 min-w-0 overflow-y-auto">
+                <VideoCanvas
+                  file={selectedFile}
+                  previewUrl={previewUrl}
+                  onRemove={handleRemove}
+                />
+              </div>
+              <VideoChatPanel selectedFile={selectedFile} />
+            </main>
+          ) : (
             <main
               tabIndex={-1}
               className="image-editor grid min-h-0 flex-1 grid-cols-1 pb-16 lg:pb-0 lg:grid-cols-[minmax(0,1.8fr)_minmax(340px,400px)]"
@@ -335,92 +335,92 @@ export default function StudioWorkspace() {
                 />
               </div>
             </main>
-          </PreviewProvider>
-        )}
-      </div>
+          )}
+        </div>
 
-      {!selectedFile?.type.startsWith("video/") && (
-        <nav
-          aria-label="Mobile workspace"
-          className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-3 border-t border-border bg-sidebar px-2 pb-[env(safe-area-inset-bottom)] lg:hidden"
-        >
-          {(
-            [
-              ["studio", "Studio", "studio"],
-              ["chat", "Chat", "chat"],
-              ["projects", "Projects", "projects"],
-            ] as const
-          ).map(([mode, label, icon]) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => {
-                if (mode === "projects") {
-                  openHistory();
-                  return;
-                }
-                if (!selectedFile && mode === "chat") {
-                  document
-                    .querySelector<HTMLInputElement>('[accept^="image/jpeg"]')
-                    ?.click();
-                  return;
-                }
-                setMobileMode(mode);
-              }}
-              className={`flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium transition ${
-                mobileMode === mode ? "text-primary" : "text-muted"
-              }`}
-            >
-              <Icon name={icon} size={18} />
-              {label}
-            </button>
-          ))}
-        </nav>
-      )}
-
-      <dialog
-        ref={newProjectDialog}
-        aria-labelledby="new-project-title"
-        aria-describedby="new-project-description"
-        className="m-auto w-[min(92vw,440px)] rounded-3xl border border-border bg-sidebar p-6 text-foreground shadow-2xl backdrop:bg-black/65 backdrop:backdrop-blur-sm"
-      >
-        <form method="dialog">
-          <div className="flex items-center gap-3">
-            <span className="rounded-xl bg-primary/10 p-2.5 text-primary">
-              <Icon name="projects" size={24} />
-            </span>
-            <h2
-              id="new-project-title"
-              className="text-xl font-semibold tracking-tight"
-            >
-              Start a new project?
-            </h2>
-          </div>
-          <p
-            id="new-project-description"
-            className="my-5 break-words text-sm leading-6 text-muted"
+        {!selectedFile?.type.startsWith("video/") && (
+          <nav
+            aria-label="Mobile workspace"
+            className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-3 border-t border-border bg-sidebar px-2 pb-[env(safe-area-inset-bottom)] lg:hidden"
           >
-            Unsaved changes to{" "}
-            <strong className="font-medium text-foreground">
-              {projectTitle}
-            </strong>{" "}
-            will be lost. Saved projects will stay on this device.
-          </p>
-          <div className="flex gap-3">
-            <button className="flex-1 rounded-xl border border-border bg-surface py-3 font-medium hover:bg-surface-hover">
-              Cancel
-            </button>
-            <button
-              className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-primary py-3 font-semibold text-background hover:bg-primary-hover"
-              onClick={handleRemove}
+            {(
+              [
+                ["studio", "Studio", "studio"],
+                ["chat", "Chat", "chat"],
+                ["projects", "Projects", "projects"],
+              ] as const
+            ).map(([mode, label, icon]) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => {
+                  if (mode === "projects") {
+                    openHistory();
+                    return;
+                  }
+                  if (!selectedFile && mode === "chat") {
+                    document
+                      .querySelector<HTMLInputElement>('[accept^="image/jpeg"]')
+                      ?.click();
+                    return;
+                  }
+                  setMobileMode(mode);
+                }}
+                className={`flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium transition ${
+                  mobileMode === mode ? "text-primary" : "text-muted"
+                }`}
+              >
+                <Icon name={icon} size={18} />
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
+
+        <dialog
+          ref={newProjectDialog}
+          aria-labelledby="new-project-title"
+          aria-describedby="new-project-description"
+          className="m-auto w-[min(92vw,440px)] rounded-3xl border border-border bg-sidebar p-6 text-foreground shadow-2xl backdrop:bg-black/65 backdrop:backdrop-blur-sm"
+        >
+          <form method="dialog">
+            <div className="flex items-center gap-3">
+              <span className="rounded-xl bg-primary/10 p-2.5 text-primary">
+                <Icon name="projects" size={24} />
+              </span>
+              <h2
+                id="new-project-title"
+                className="text-xl font-semibold tracking-tight"
+              >
+                Start a new project?
+              </h2>
+            </div>
+            <p
+              id="new-project-description"
+              className="my-5 break-words text-sm leading-6 text-muted"
             >
-              <Icon name="plus" />
-              New project
-            </button>
-          </div>
-        </form>
-      </dialog>
-      {renderHistory()}
-    </div>
+              Unsaved changes to{" "}
+              <strong className="font-medium text-foreground">
+                {projectTitle}
+              </strong>{" "}
+              will be lost. Saved projects will stay on this device.
+            </p>
+            <div className="flex gap-3">
+              <button className="flex-1 rounded-xl border border-border bg-surface py-3 font-medium hover:bg-surface-hover">
+                Cancel
+              </button>
+              <button
+                className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-primary py-3 font-semibold text-background hover:bg-primary-hover"
+                onClick={handleRemove}
+              >
+                <Icon name="plus" />
+                New project
+              </button>
+            </div>
+          </form>
+        </dialog>
+        {renderHistory()}
+      </div>
+    </PreviewProvider>
   );
 }

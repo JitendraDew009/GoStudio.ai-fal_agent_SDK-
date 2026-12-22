@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useMemo,useEffect, useRef, useState } from "react";
 
 import Image from "next/image";
 import { usePreview } from "@/context/PreviewContext";
@@ -55,28 +55,27 @@ export default function ChatPanel({
   // Chat states
   const [message, setMessage] = useState(initialPrompt);
 
-  const [messages, setMessages] = useState<ConversationMessage[]>(
-    activeProject?.messages ?? [],
-  );
-
-  const [isLoading, setIsLoading] = useState(false);
-
+  const {
+    edit,
+    current,
+    pending,
+    setPending,
+    preparing,
+    setPreparing,
+    confirming,
+  } = usePreview();
+  const { references, falConversationId } = current;
+  const messages = useMemo(()=>pending ? [...current.messages, pending] : current.messages,[pending,current.messages]);
+  const isLoading = !!pending;
   const [error, setError] = useState("");
-
-  // Restore remote conversation identity
-  const [falConversationId, setFalConversationId] = useState<string | null>(
-    activeProject?.falConversationId ?? null,
-  );
-
-  const lastRequest = messages.findLast((item) => item.role === "user");
-  const [references, setReferences] = useState<File[]>(
-    lastRequest?.references ?? [],
-  );
-  const [preparing, setPreparing] = useState(false);
+  function setReferences(fn: (prev: File[]) => File[]) {
+    edit({ references: fn(references) });
+  }
+  const lastRequest = messages.findLast((m) => m.role === "user");
   const [expanded, setExpanded] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
-  const busy = isLoading || preparing || status === "generating";
+  const busy = confirming || isLoading || preparing || status === "generating";
   async function attach(files: File[]) {
     if (busy || !files.length) return;
     if (references.length + files.length > MAX_REFERENCES) {
@@ -148,12 +147,8 @@ export default function ChatPanel({
       createdAt: new Date().toISOString(),
     };
 
-    setMessages((previous) => [...previous, userMessage]);
-
-    setMessage("");
+    setPending(userMessage);
     setError("");
-    setIsLoading(true);
-
     const controller = new AbortController();
 
     requestRef.current = controller;
@@ -184,14 +179,6 @@ export default function ChatPanel({
 
       if (controller.signal.aborted) return;
 
-      // Retain the conversation if the server created it
-      if (
-        typeof data.conversationId === "string" &&
-        data.conversationId.trim()
-      ) {
-        setFalConversationId(data.conversationId);
-      }
-
       if (!response.ok) {
         throw new Error(data.error || "Unable to send message.");
       }
@@ -211,18 +198,21 @@ export default function ChatPanel({
           : {}),
       };
 
-      setMessages((previous) => [...previous, assistantMessage]);
+      edit({
+        messages: [...messages, userMessage, assistantMessage],
+        briefState: messages.length
+          ? current.briefState
+          : { ...current.briefState, prompt: trimmedMessage },
+        falConversationId:
+          typeof data.conversationId === "string" && data.conversationId.trim()
+            ? data.conversationId
+            : falConversationId,
+      });
+      setMessage("");
       setExpanded(false);
       setShowReferences(false);
     } catch (err) {
       if (controller.signal.aborted) return;
-
-      // Remove failed submission and restore input
-      setMessages((previous) =>
-        previous.filter((item) => item.id !== userMessage.id),
-      );
-
-      setMessage(trimmedMessage);
 
       setError(
         err instanceof Error
@@ -231,7 +221,7 @@ export default function ChatPanel({
       );
     } finally {
       if (!controller.signal.aborted) {
-        setIsLoading(false);
+        setPending(null);
         requestRef.current = null;
       }
     }
@@ -459,7 +449,7 @@ export default function ChatPanel({
               void attach(Array.from(e.clipboardData.files));
             }
           }}
-          value={message}
+          value={isLoading ? "" : message}
           onChange={(event) => setMessage(event.target.value)}
           placeholder={
             messages.length
