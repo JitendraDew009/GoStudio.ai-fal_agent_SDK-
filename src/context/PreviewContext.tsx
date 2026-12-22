@@ -35,6 +35,8 @@ type PreviewContextType = {
 
   failGeneration: () => void;
 
+  cancelGeneration: () => void;
+
   resetGeneration: () => void;
 };
 
@@ -107,7 +109,12 @@ export function PreviewProvider({
     setStatus("failed");
   }, []);
 
-  // Reset current preview without deleting history
+  // Cancel generation and preserve previous preview
+  const cancelGeneration = useCallback(() => {
+    setStatus(generatedUrl ? "completed" : "idle");
+  }, [generatedUrl]);
+
+  // Reset preview without deleting history
   const resetGeneration = useCallback(() => {
     setGeneratedUrl(null);
     setStatus("idle");
@@ -122,6 +129,7 @@ export function PreviewProvider({
         startGeneration,
         completeGeneration,
         failGeneration,
+        cancelGeneration,
         resetGeneration,
       }}
     >

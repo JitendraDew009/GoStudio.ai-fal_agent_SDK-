@@ -8,6 +8,10 @@ import {
 
 import { usePreview } from "@/context/PreviewContext";
 
+import {
+  submitGenerationRequest,
+} from "@/lib/generationApi";
+
 import type { GeneratedMedia } from "@/types/generation";
 
 type GenerationApprovalProps = {
@@ -45,7 +49,6 @@ async function createMockPreview(
     gradient.addColorStop(1, "#dcebe3");
 
     context.fillStyle = gradient;
-
     context.fillRect(0, 0, 1080, 1080);
 
     // Preserve image aspect ratio
@@ -80,7 +83,7 @@ async function createMockPreview(
 
     context.restore();
 
-    // Mock preview label
+    // Clearly identify mock output
     context.fillStyle = "#246b50";
     context.font = "500 22px Arial";
     context.textAlign = "center";
@@ -122,69 +125,94 @@ export default function GenerationApproval({
     startGeneration,
     completeGeneration,
     failGeneration,
-    resetGeneration,
+    cancelGeneration,
   } = usePreview();
 
-  const [approvedPrompt, setApprovedPrompt] =
-    useState<string | null>(null);
+  const [approval, setApproval] = useState<{
+    prompt: string;
+    file: File;
+  } | null>(null);
 
   const [error, setError] = useState("");
 
-  const timerRef = useRef<
-    ReturnType<typeof setTimeout> | null
-  >(null);
+  const [progressMessage, setProgressMessage] =
+    useState("");
+
+  const controllerRef =
+    useRef<AbortController | null>(null);
 
   const requestRef = useRef(0);
 
   const pendingRef = useRef(false);
 
   const isApproved =
-    approvedPrompt === generationPrompt;
+    approval?.prompt === generationPrompt &&
+    approval?.file === selectedFile;
 
   const isGenerating = status === "generating";
 
-  // Cancel pending work when component unmounts
+  // Cancel pending work when inputs change
+  // or the component unmounts
   useEffect(() => {
     return () => {
       requestRef.current += 1;
 
-      if (timerRef.current !== null) {
-        clearTimeout(timerRef.current);
-      }
+      controllerRef.current?.abort();
+      controllerRef.current = null;
 
       if (pendingRef.current) {
-        resetGeneration();
+        pendingRef.current = false;
+        cancelGeneration();
       }
     };
-  }, [resetGeneration]);
+  }, [
+    generationPrompt,
+    selectedFile,
+    cancelGeneration,
+  ]);
 
-  // Approve generation
+  // Approve current creative instructions
   function handleApprove() {
-    if (!generationPrompt.trim()) return;
+    if (!generationPrompt.trim() || isGenerating) {
+      return;
+    }
 
-    setApprovedPrompt(generationPrompt);
     setError("");
+
+    setApproval({
+      prompt: generationPrompt,
+      file: selectedFile,
+    });
   }
 
-  // Cancel current generation
-  function handleCancelApproval() {
+  // Cancel active generation
+  function handleCancelGeneration() {
     requestRef.current += 1;
+
+    controllerRef.current?.abort();
+    controllerRef.current = null;
 
     pendingRef.current = false;
 
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-
-    setApprovedPrompt(null);
+    setProgressMessage("");
     setError("");
 
-    resetGeneration();
+    cancelGeneration();
   }
 
-  // Generate a local mock image
-  function handleGenerate() {
+  // Remove approval
+  function handleCancelApproval() {
+    if (pendingRef.current) {
+      handleCancelGeneration();
+    }
+
+    setApproval(null);
+    setError("");
+    setProgressMessage("");
+  }
+
+  // Submit approved generation request
+  async function handleGenerate() {
     if (
       !isApproved ||
       isGenerating ||
@@ -193,72 +221,129 @@ export default function GenerationApproval({
       return;
     }
 
-    const requestId = ++requestRef.current;
-
     pendingRef.current = true;
 
+    const requestId = ++requestRef.current;
+
+    const controller = new AbortController();
+
+    controllerRef.current = controller;
+
     setError("");
+    setProgressMessage(
+      "Validating your generation request..."
+    );
+
     startGeneration();
 
-    timerRef.current = setTimeout(async () => {
-      try {
-        const blob = await createMockPreview(
-          selectedFile
-        );
+    // Prevent indefinitely pending network requests
+    const timeout = setTimeout(() => {
+      controller.abort(
+        new Error("Generation request timed out.")
+      );
+    }, 30000);
 
-        // Ignore cancelled requests
-        if (requestId !== requestRef.current) {
-          return;
-        }
+    try {
+      // Step 1: Validate request through backend
+      const response = await submitGenerationRequest({
+        prompt: generationPrompt,
+        media: selectedFile,
+        approved: isApproved,
+        signal: controller.signal,
+      });
 
-        // Prepare generated media metadata
-        const media: GeneratedMedia = {
-          id: crypto.randomUUID(),
+      clearTimeout(timeout);
 
-          type: "image",
-
-          provider: "mock",
-
-          blob,
-
-          prompt: generationPrompt,
-
-          fileName: "product-studio-mock-preview.png",
-
-          mimeType: blob.type,
-
-          createdAt: new Date().toISOString(),
-        };
-
-        // Temporary browser preview URL
-        const imageUrl = URL.createObjectURL(blob);
-
-        completeGeneration(media, imageUrl);
-      } catch {
-        if (requestId !== requestRef.current) {
-          return;
-        }
-
-        failGeneration();
-
-        setError(
-          "Unable to create preview. Please try again."
-        );
-      } finally {
-        if (requestId === requestRef.current) {
-          pendingRef.current = false;
-          timerRef.current = null;
-        }
+      if (requestId !== requestRef.current) {
+        return;
       }
-    }, 2500);
+
+      controller.signal.throwIfAborted();
+
+      // Step 2: Confirm mock response
+      if (
+        response.mock !== true ||
+        response.status !== "ready"
+      ) {
+        throw new Error(
+          "Unexpected generation response."
+        );
+      }
+
+      setProgressMessage(
+        "Creating your local preview..."
+      );
+
+      // Step 3: Generate local mock preview
+      const blob = await createMockPreview(
+        selectedFile
+      );
+
+      // Ignore outdated results
+      if (
+        requestId !== requestRef.current ||
+        controller.signal.aborted
+      ) {
+        return;
+      }
+
+      // Step 4: Prepare generated media
+      const media: GeneratedMedia = {
+        id: response.requestId,
+        type: "image",
+        provider: "mock",
+
+        blob,
+
+        prompt: generationPrompt,
+
+        fileName:
+          `product-studio-${Date.now()}.png`,
+
+        mimeType: "image/png",
+
+        createdAt: new Date().toISOString(),
+      };
+
+      const previewUrl = URL.createObjectURL(blob);
+
+      // Step 5: Update canvas and generation history
+      completeGeneration(media, previewUrl);
+
+      setProgressMessage("");
+    } catch (exception) {
+      // Ignore cancelled or outdated requests
+      if (requestId !== requestRef.current) {
+        return;
+      }
+
+      const message =
+        controller.signal.aborted
+          ? "Generation request timed out. Please try again."
+          : exception instanceof Error
+            ? exception.message
+            : "Unable to create your preview.";
+
+      setError(message);
+      setProgressMessage("");
+
+      failGeneration();
+    } finally {
+      clearTimeout(timeout);
+
+      if (requestId === requestRef.current) {
+        pendingRef.current = false;
+        controllerRef.current = null;
+      }
+    }
   }
 
   return (
-    <div className="mt-5 border-t border-border pt-5">
+    <div className="mt-5 space-y-4 border-t border-border pt-5">
 
-      {/* Existing media information */}
+      {/* Generation history */}
       {generatedMedia.length > 0 && (
-        <div className="mb-4 rounded-xl border border-border bg-background p-4">
+        <div className="rounded-xl border border-border bg-background p-4">
           <p className="text-sm font-medium text-primary">
             Generation history
           </p>
@@ -273,14 +358,14 @@ export default function GenerationApproval({
         </div>
       )}
 
-      {/* Approval required */}
+      {/* Approval request */}
       {!isApproved && (
-        <>
-          <h4 className="text-sm font-semibold">
+        <div>
+          <h3 className="text-sm font-semibold">
             Ready to create your advertisement?
-          </h4>
+          </h3>
 
-          <p className="mt-2 text-xs leading-5 text-muted">
+          <p className="mt-2 text-sm leading-6 text-muted">
             Review your creative instructions before
             approving generation.
           </p>
@@ -288,118 +373,125 @@ export default function GenerationApproval({
           <button
             type="button"
             onClick={handleApprove}
-            disabled={!generationPrompt.trim()}
-            className="mt-4 w-full rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-50"
+            disabled={
+              isGenerating ||
+              !generationPrompt.trim()
+            }
+            className="mt-4 w-full rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Approve generation →
+            Approve generation
           </button>
-        </>
+        </div>
       )}
 
       {/* Approved state */}
       {isApproved && (
-        <div className="space-y-4">
+        <>
           <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
             <p className="text-sm font-semibold text-primary">
               ✓ Generation approved
             </p>
 
             <p className="mt-2 text-xs leading-5 text-muted">
-              Your creative instructions have been
-              approved.
+              Your creative instructions have been approved.
             </p>
           </div>
 
-          {/* Mock indicator */}
+          {/* Mock mode disclosure */}
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-            <p className="text-xs font-medium text-amber-800">
-              Mock mode · Local preview only
+            <p className="text-xs leading-5 text-amber-800">
+              Mock mode · The server validates your request.
+              Your browser creates the preview locally.
+              AI generation is disabled.
             </p>
           </div>
-
-          {/* Generate button */}
-          {status === "idle" && (
-            <button
-              type="button"
-              onClick={handleGenerate}
-              className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90"
-            >
-              ✦ Generate advertisement
-            </button>
-          )}
 
           {/* Loading state */}
           {isGenerating && (
             <div
               role="status"
-              className="rounded-xl border border-border bg-background p-5 text-center"
+              aria-live="polite"
+              className="rounded-xl border border-primary/20 bg-primary/5 p-4"
             >
-              <div className="mx-auto h-7 w-7 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
+              <div className="flex items-center gap-3">
+                <span
+                  aria-hidden="true"
+                  className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent"
+                />
 
-              <p className="mt-3 text-sm font-medium text-primary">
-                Preparing mock preview...
-              </p>
-            </div>
-          )}
-
-          {/* Completed state */}
-          {status === "completed" && (
-            <div className="space-y-3">
-              <div
-                role="status"
-                className="rounded-xl border border-primary/20 bg-primary/5 p-4"
-              >
-                <p className="text-sm font-semibold text-primary">
-                  ✓ Mock preview ready
-                </p>
-
-                <p className="mt-2 text-xs leading-5 text-muted">
-                  Save your project to keep the
-                  generated preview on this browser.
+                <p className="text-sm font-medium text-primary">
+                  {progressMessage || "Preparing preview..."}
                 </p>
               </div>
 
               <button
                 type="button"
-                onClick={handleGenerate}
-                className="w-full rounded-xl border border-primary px-5 py-3 text-sm font-medium text-primary transition hover:bg-primary/5"
+                onClick={handleCancelGeneration}
+                className="mt-4 text-sm font-medium text-red-600 hover:underline"
               >
-                ↻ Generate again
+                Cancel generation
               </button>
             </div>
           )}
 
-          {/* Failed state */}
-          {status === "failed" && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-4">
-              <p
-                role="alert"
-                className="text-sm text-red-600"
-              >
-                {error}
+          {/* Success state */}
+          {status === "completed" && !error && (
+            <div
+              role="status"
+              className="rounded-xl border border-primary/20 bg-primary/5 p-4"
+            >
+              <p className="text-sm font-semibold text-primary">
+                ✓ Mock preview ready
               </p>
 
+              <p className="mt-2 text-xs leading-5 text-muted">
+                Save your project to keep the generated
+                preview on this browser.
+              </p>
+            </div>
+          )}
+
+          {/* Error state */}
+          {error && (
+            <div
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 p-4"
+            >
+              <p className="text-sm font-medium text-red-700">
+                Generation failed
+              </p>
+
+              <p className="mt-2 text-xs leading-5 text-red-600">
+                {error}
+              </p>
+            </div>
+          )}
+
+          {/* Generate and retry controls */}
+          {!isGenerating && (
+            <>
               <button
                 type="button"
                 onClick={handleGenerate}
-                className="mt-3 text-sm font-medium text-red-700 hover:underline"
+                className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90"
               >
-                Try again
+                {error
+                  ? "Try again"
+                  : generatedMedia.length > 0
+                    ? "↻ Generate again"
+                    : "✦ Generate advertisement"}
               </button>
-            </div>
-          )}
 
-          {/* Cancel approval */}
-          <button
-            type="button"
-            onClick={handleCancelApproval}
-            className="text-sm font-medium text-muted transition hover:text-red-600"
-          >
-            {isGenerating
-              ? "Cancel generation"
-              : "Cancel approval"}
-          </button>
-        </div>
+              <button
+                type="button"
+                onClick={handleCancelApproval}
+                className="text-sm text-muted transition hover:text-red-600"
+              >
+                Cancel approval
+              </button>
+            </>
+          )}
+        </>
       )}
     </div>
   );
