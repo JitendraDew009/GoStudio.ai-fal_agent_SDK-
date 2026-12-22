@@ -98,8 +98,9 @@ export async function GET(request: Request) {
     const status = await getImageEditStatus(
       requestId
     );
+    const statusName = String(status.status);
 
-    if (status.status === "IN_QUEUE") {
+    if (statusName === "IN_QUEUE") {
       return Response.json(
         {
           success: true,
@@ -113,7 +114,7 @@ export async function GET(request: Request) {
       );
     }
 
-    if (status.status === "IN_PROGRESS") {
+    if (statusName === "IN_PROGRESS") {
       return Response.json(
         {
           success: true,
@@ -127,7 +128,7 @@ export async function GET(request: Request) {
       );
     }
 
-    if (status.status === "COMPLETED") {
+    if (statusName === "COMPLETED") {
       const result = (
         await getImageEditResult(requestId)
       ) as FalImageResult;
@@ -186,8 +187,18 @@ export async function GET(request: Request) {
       );
     }
 
+    if (
+      statusName === "FAILED" ||
+      statusName === "CANCELLED"
+    ) {
+      return Response.json(
+        { error: "Generation request ended before completion." },
+        { status: 410, headers }
+      );
+    }
+
     return Response.json(
-      { error: "Unexpected generation status." },
+      { error: "Generation request status is unavailable." },
       { status: 502, headers }
     );
   } catch {

@@ -24,6 +24,8 @@ Working toward a complete, safe Product Studio implementation.
 - Login attempt throttling
 - Live/mock action separation and operation resume safeguards
 - Saved perfume replay assets detected but not copied or exposed
+- Project history search and generation counts
+- Terminal generation status handling
 
 ## In progress
 

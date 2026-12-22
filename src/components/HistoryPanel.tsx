@@ -27,6 +27,7 @@ export default function HistoryPanel() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
 
   // Delete states
   const [isDeleting, setIsDeleting] = useState(false);
@@ -375,9 +376,45 @@ export default function HistoryPanel() {
   }
 
   // Saved projects list
+  const normalizedSearch = search.trim().toLowerCase();
+
+  const visibleProjects = projects.filter(({ conversation }) => {
+    if (!normalizedSearch) return true;
+
+    const searchable = [
+      conversation.title,
+      conversation.brief?.prompt,
+      conversation.brief?.platform,
+      conversation.brief?.style,
+      conversation.productImage.name,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    return searchable.includes(normalizedSearch);
+  });
+
   return (
     <div className="space-y-4">
-      {projects.map((project) => {
+      <label className="block">
+        <span className="sr-only">Search saved projects</span>
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search projects..."
+          className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+        />
+      </label>
+
+      {visibleProjects.length === 0 && (
+        <p className="rounded-xl border border-border bg-background p-5 text-center text-sm text-muted">
+          No saved projects match your search.
+        </p>
+      )}
+
+      {visibleProjects.map((project) => {
         const { conversation, imageUrl } = project;
 
         return (
@@ -421,6 +458,13 @@ export default function HistoryPanel() {
                 {conversation.messages.length === 1
                   ? "message"
                   : "messages"}
+
+                {" · "}
+
+                {conversation.generatedMedia?.length ?? 0}{" "}
+                {(conversation.generatedMedia?.length ?? 0) === 1
+                  ? "generation"
+                  : "generations"}
 
                 {" · "}
 
