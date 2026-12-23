@@ -273,3 +273,11 @@
     font-size: 0.9em;
   }
 }
+
+
+.scene{position:absolute;inset:0;z-index:-2;background-position:inherit;background-size:inherit;background-repeat:no-repeat;opacity:0;transform:translateX(3%);transition:opacity .55s ease,transform .55s ease}
+.scene[data-active="true"]{opacity:1;transform:none}
+.page nav{display:flex;align-items:center}
+.page nav .pause{font-size:.85em;width:2em;color:white;margin-right:.35em}
+.page nav .pause:after{display:none}
+@media(prefers-reduced-motion:reduce){.scene{transition:none}}

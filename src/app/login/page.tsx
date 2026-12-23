@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/ui/Icon";
 
+const scenes = ["gold", "olive", "campaign"];
 export default function LoginPage() {
   const router = useRouter();
   const [loginId, setLoginId] = useState(() =>
@@ -22,6 +23,15 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(Boolean(loginId));
   const [help, setHelp] = useState(false);
   const [slide, setSlide] = useState(0);
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (profile || paused) return;
+    const timer = window.setTimeout(
+      () => setSlide((slide + 1) % scenes.length),
+      5000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [profile, paused, slide]);
   const [name, setName] = useState("");
 
   useEffect(() => {
@@ -74,7 +84,6 @@ export default function LoginPage() {
     }
   }
 
-  const scenes = ["gold", "olive", "campaign"];
   return (
     <main className={styles.page}>
       <section>
@@ -188,12 +197,16 @@ export default function LoginPage() {
           </footer>
         </form>
       </section>
-      <aside
-        style={{
-          backgroundImage:
-            "url(/photos/" + (profile ? "olive" : scenes[slide]) + ".webp)",
-        }}
-      >
+      <aside aria-label="Campaign examples">
+        {scenes.map((scene, i) => (
+          <span
+            aria-hidden="true"
+            key={scene}
+            className={styles.scene}
+            data-active={(profile ? 1 : slide) === i}
+            style={{ backgroundImage: "url(/photos/" + scene + ".webp)" }}
+          />
+        ))}
         {profile ? (
           <>
             <strong>✧　 Add soft sunlight and olive leaves</strong>
@@ -210,7 +223,14 @@ export default function LoginPage() {
                   "Azeel · Twilight",
                 ][slide]
               }
-              <nav>
+              <nav aria-label="Campaign controls">
+                <button
+                  className={styles.pause}
+                  aria-label={paused ? "Play slideshow" : "Pause slideshow"}
+                  onClick={() => setPaused((v) => !v)}
+                >
+                  {paused ? "▶" : "Ⅱ"}
+                </button>
                 {scenes.map((scene, i) => (
                   <button
                     key={scene}
