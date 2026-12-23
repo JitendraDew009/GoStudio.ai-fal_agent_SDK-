@@ -320,12 +320,16 @@ function CanvasContent({
         >
           <Icon name="fullscreen" />
         </button>
-        {hasGeneratedImage && currentImageUrl && (
+        {status !== "generating" && (
           <ExportImage
-            key={selectedId}
-            media={selectedMedia}
-            version={versionNumber}
-            url={currentImageUrl}
+            key={activeView === "original" ? "original" : selectedId}
+            media={activeView === "original" ? undefined : selectedMedia}
+            version={activeView === "original" ? 0 : versionNumber}
+            url={
+              activeView === "original"
+                ? previewUrl
+                : (currentImageUrl ?? previewUrl)
+            }
           />
         )}
       </div>

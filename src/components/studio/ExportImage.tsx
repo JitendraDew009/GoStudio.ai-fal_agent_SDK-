@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import Image from "next/image";
+import { useProject } from "@/context/ProjectContext";
 import { usePreview } from "@/context/PreviewContext";
 import { resolveBrief } from "@/lib/resolveBrief";
 import {
@@ -25,6 +26,9 @@ export default function ExportImage({
   version: number;
 }) {
   const { current, autosave } = usePreview();
+  const { selectedFile } = useProject();
+  const source = version ? media?.blob : selectedFile;
+  const label = version ? "Download V" + version : "Export photo";
   const brief = resolveBrief(current.briefState, current.messages);
   const dialog = useRef<HTMLDialogElement>(null);
   const [format, setFormat] = useState("Instagram/4:5");
@@ -37,14 +41,13 @@ export default function ExportImage({
     (autosave.title.replace(/[^\p{L}\p{N}_-]+/gu, "-") || "campaign") +
     "-" +
     (media?.provider === "mock" ? "mock-" : "") +
-    "v" +
-    version;
+    (version ? "v" + version : "original");
   async function download() {
-    if (!media?.blob || busy) return;
+    if (!source || busy) return;
     setBusy(true);
     setError(false);
     try {
-      const bitmap = await createImageBitmap(media.blob);
+      const bitmap = await createImageBitmap(source);
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
@@ -93,7 +96,7 @@ export default function ExportImage({
         className="export-trigger flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-semibold text-background"
       >
         <Icon name="download" />
-        Download V{version}
+        {label}
       </button>
       <dialog
         aria-label="Download campaign"
@@ -102,12 +105,12 @@ export default function ExportImage({
       >
         <div className="grid gap-4 text-sm">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold">Download V{version}</h2>
+            <h2 className="text-xl font-semibold">{label}</h2>
             <button type="button" onClick={() => dialog.current?.close()}>
               Close
             </button>
           </div>
-          {media?.blob && (
+          {source && (
             <>
               <label>
                 Campaign format
@@ -172,9 +175,7 @@ export default function ExportImage({
           )}
           <a
             href={url}
-            download={
-              filename + "." + (media?.blob?.type.split("/")[1] || "png")
-            }
+            download={filename + "." + (source?.type.split("/")[1] || "png")}
             className="text-center underline"
           >
             Save full version unchanged

@@ -38,9 +38,12 @@ export function resolveBrief(
       last(["Premium", "Minimal", "Lifestyle"] as const) ?? next.style;
     let ratio = next.ratio;
     if (platform) {
+      const placement = last(Object.values(formats[platform]));
       const requested =
         last(Object.keys(formats[platform])) ??
-        Object.entries(formats[platform]).find(([, name]) => last([name]))?.[0];
+        Object.entries(formats[platform]).find(
+          ([, name]) => name === placement,
+        )?.[0];
       ratio = ratioFor(
         platform,
         requested ?? (platform === next.platform ? ratio : null),
