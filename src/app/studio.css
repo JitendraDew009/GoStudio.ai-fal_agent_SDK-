@@ -1,4 +1,7 @@
-[data-motion="reduce"] * {
+[data-motion="reduce"] *,
+[data-motion="reduce"] *::before,
+[data-motion="reduce"] *::after {
+  scroll-behavior: auto !important;
   animation: none !important;
   transition: none !important;
 }
@@ -16,9 +19,17 @@
   width: 1.35em;
   height: 1.35em;
 }
-.studio-sidebar nav button:first-child {
-  border-left: 3px solid var(--primary);
+.studio-sidebar nav button[aria-current="page"] {
+  box-shadow: inset 3px 0 var(--primary);
 }
+.studio-sidebar[data-collapsed="true"] :is(nav, div:last-child) button {
+  justify-content: center;
+  padding-inline: 0;
+}
+.studio-sidebar .wordmark img {
+  width: clamp(32px, 2.6vw, 44px);
+}
+
 .studio-sidebar > div:nth-child(2),
 .studio-sidebar nav {
   padding-inline: 6%;
@@ -407,8 +418,7 @@
   margin-top: 16px;
 }
 @media (min-width: 1024px) {
-  .workspace:has(.image-editor)
-    .studio-sidebar:has([title="Collapse sidebar"]) {
+  .workspace:has(.image-editor) .studio-sidebar[data-collapsed="false"] {
     width: clamp(144px, 11.2vw, 210px);
     min-width: 0;
   }
@@ -429,9 +439,13 @@
     padding-left: clamp(130px, 11vw, 200px);
   }
   .workspace:has(.image-editor)
-    .studio-sidebar:has([title="Expand sidebar"])
+    .studio-sidebar[data-collapsed="true"]
     > div:first-child {
     width: 72px;
+  }
+  .workspace:has(.image-editor):has(.studio-sidebar[data-collapsed="true"])
+    header {
+    padding-left: 20px;
   }
   .image-editor {
     grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 560px);

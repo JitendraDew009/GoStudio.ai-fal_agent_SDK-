@@ -77,7 +77,13 @@ export default function StudioHeader({
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted transition hover:bg-surface-hover hover:text-foreground lg:hidden"
           aria-label="Open projects"
         >
-          <Icon name="menu" size={20} />
+          {title ? (
+            <span className="text-lg">
+              <Wordmark compact />
+            </span>
+          ) : (
+            <Icon name="menu" size={20} />
+          )}
         </button>
         {!title ? (
           <div className="text-lg lg:hidden">
