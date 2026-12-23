@@ -53,7 +53,7 @@ Local screenshots under test-output are not tracked. Look for text-home.png, tex
 
 An earlier login-protected build at `c188e47` was deployed to Vercel Hobby, project product-studio, team jitendra-e9ce. The deployment reported READY and https://product-studio-eight-sepia.vercel.app/login returned 200. Hosted login setup was blocked when automatic approval review rejected transmitting generated credentials. A working hosted sign-in was never verified. No subsequent code was deployed. Vercel live AI is deliberately blocked because the current job store needs persistent disk. Do not just remove the guard.
 
-Railway was discussed as a candidate for a persistent single-host pilot. No Railway deployment was made. The owner has not approved a final production host. Recheck current free limits, commercial terms, sleep, storage, overage behavior and actual AI costs using official sources before recommending a launch. A free host does not make fal inference free. No payment method or paid upgrade without explicit approval.
+The owner selected Vercel only for a reviewer release. Preserve the local packaging workflow. No paid resources or generation without explicit approval.
 
 ## Next sessions
 

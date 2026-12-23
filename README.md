@@ -9,7 +9,7 @@ Product Studio is a conversational AI creative workspace for preparing and revie
 - JPG, PNG and WebP product upload plus image URL import
 - Campaign size picker for Instagram, Facebook, Website and Marketplace
 - Original and version exports with fit or crop controls
-- Conversational mock creative assistant
+- Text-only starting point for local live testing and a conversational mock assistant
 - Platform and visual-style clarification
 - Refinement-aware generation prompts
 - Explicit generation approval
@@ -49,7 +49,13 @@ Use Node 22.23 or compatible newer Node with built-in SQLite. Demo credentials a
 - `DEMO_AUTH_PASSWORD`: demo password.
 - `DEMO_AUTH_SESSION_SECRET`: HMAC secret for the HTTP-only demo session.
 
-See [release settings and measurements](docs/RELEASE.md) for the offline default and the additional hosted switches.
+## Vercel reviewer deployment
+
+Vercel is the only deployment target. Follow the [release checklist](docs/RELEASE.md#vercel-reviewer-release). Use the existing product-studio project with the Next.js preset and Node 22.x. Configure the three DEMO_AUTH variables separately for Preview and Production as sensitive server values. Omit the provider key. The checked-in configuration forces offline mode on Vercel.
+
+Sign in, upload a photo or explore the sample, send a brief, choose a placement and style, review and approve, then choose Try mock preview. Compare, download and reopen in the same browser. This exercises local previews. Text-only creation requires live inference and cannot produce an image on the hosted reviewer build.
+
+The optional local command `npm run dev:live` binds to http://127.0.0.1:3100 and can consume credits after approval. The normal local command uses port 3000. The two origins have separate histories.
 
 ## Generation safety
 

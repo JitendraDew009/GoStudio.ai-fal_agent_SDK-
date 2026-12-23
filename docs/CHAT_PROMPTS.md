@@ -46,7 +46,7 @@ Run a full regression on the current commit. Test welcome, examples, slider, nav
 
 ## M8 — Hosting decision and release rehearsal
 
-Compare current official Vercel and Railway free terms, commercial eligibility, hard caps, data persistence, request sizes, cold starts and backups for this exact architecture. Reconcile the old Vercel pilot with local HEAD. Keep live generation blocked where durable job storage is missing. Rehearse the chosen build locally, including a restart, backup restore, secret inventory by name only, rollback plan and a go/no-go checklist. If ₹0 cannot be guaranteed, say so. No deployment, account creation or external changes.
+Check current Vercel terms, limits and persistence for the reviewer build. Vercel is the sole deployment target. Reconcile the old Vercel pilot with local HEAD. Keep live generation blocked where durable job storage is missing. Rehearse the chosen build locally, including a restart, backup restore, secret inventory by name only, rollback plan and a go/no-go checklist. If ₹0 cannot be guaranteed, say so. No deployment, account creation or external changes.
 
 ## M9 — Authorized release only
 
