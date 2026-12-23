@@ -69,6 +69,10 @@ async function createOperationStorageKey(
   return `product-studio-operation-${key}`;
 }
 
+function revealAction(node: HTMLButtonElement | null) {
+  node?.scrollIntoView({ block: "nearest" });
+}
+
 export default function LiveGenerationButton({
   generationPrompt,
   selectedFile,
@@ -94,7 +98,7 @@ export default function LiveGenerationButton({
   const [error, setError] = useState("");
 
   const [success, setSuccess] = useState(false);
-  const [liveEnabled, setLiveEnabled] = useState(false);
+  const [liveEnabled, setLiveEnabled] = useState<boolean | null>(null);
 
   const controllerRef = useRef<AbortController | null>(null);
 
@@ -112,12 +116,8 @@ export default function LiveGenerationButton({
 
         const result = await response.json().catch(() => null);
 
-        if (
-          !controller.signal.aborted &&
-          response.ok &&
-          result?.liveGeneration === true
-        ) {
-          setLiveEnabled(true);
+        if (!controller.signal.aborted) {
+          setLiveEnabled(response.ok && result?.liveGeneration === true);
         }
       } catch {
         if (!controller.signal.aborted) {
@@ -354,6 +354,8 @@ export default function LiveGenerationButton({
     cancelGeneration();
   }
 
+  if (liveEnabled === null && !selectedFile)
+    return <p role="status">Checking generation access...</p>;
   if (!liveEnabled && approved && !selectedFile)
     return (
       <p role="status" className="rounded-xl bg-surface p-4 text-sm text-muted">
@@ -365,52 +367,17 @@ export default function LiveGenerationButton({
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border border-border bg-surface-elevated p-4">
-      {/* AI generation header */}
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-primary">
-          AI Image Generation
-        </h3>
-
-        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-          fal AI
+    <div className="space-y-2 rounded-2xl border border-border bg-surface-elevated p-3">
+      <div className="flex flex-wrap justify-between gap-1 text-sm font-semibold">
+        <span className="text-primary">
+          Nano Banana 2.1{selectedFile ? " Edit" : ""}
+        </span>
+        <span>
+          {platform} / {ratio}
         </span>
       </div>
-
-      {/* Model information */}
-      <div className="space-y-2 text-sm">
-        <div className="flex justify-between gap-4">
-          <span className="text-muted">Model</span>
-
-          <span className="font-medium">
-            Nano Banana 2.1{selectedFile ? " Edit" : ""}
-          </span>
-        </div>
-
-        <div className="flex justify-between gap-4">
-          <span className="text-muted">Resolution</span>
-
-          <span className="font-medium">1K</span>
-        </div>
-
-        <div className="flex justify-between gap-4">
-          <span className="text-muted">Platform</span>
-
-          <span className="font-medium">
-            {platform} · {ratio}
-          </span>
-        </div>
-
-        <div className="flex justify-between gap-4">
-          <span className="text-muted">Images</span>
-
-          <span className="font-medium">1</span>
-        </div>
-      </div>
-
-      {/* Credit disclosure */}
-      <p className="text-xs leading-5 text-muted">
-        Real AI generation uses available API credits.
+      <p className="text-xs text-muted">
+        One 1K image via fal. Uses API credits.
       </p>
 
       {/* Loading state */}
@@ -470,6 +437,7 @@ export default function LiveGenerationButton({
       {!isProcessing && (
         <button
           type="button"
+          ref={revealAction}
           onClick={handleGenerate}
           disabled={status === "generating"}
           className="h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"

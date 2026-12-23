@@ -1,5 +1,6 @@
 "use client";
 
+import { activeMessages } from "@/lib/versionContext";
 import { addPhotos } from "@/components/studio/prepareReference";
 import {
   useImperativeHandle,
@@ -107,7 +108,8 @@ export default function ChatPanel({
   function setReferences(fn: (prev: File[]) => File[]) {
     edit({ references: fn(references) });
   }
-  const lastRequest = messages.findLast((m) => m.role === "user");
+  const branch = activeMessages(messages, generatedMedia, selectedMediaId);
+  const lastRequest = branch.findLast((m) => m.role === "user");
   const [expanded, setExpanded] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
@@ -208,7 +210,9 @@ export default function ChatPanel({
         platform: briefState.platform ?? "Instagram",
         style: briefState.style ?? "Premium",
       },
-      extractRefinements(nextMessages),
+      extractRefinements(
+        activeMessages(nextMessages, generatedMedia, selectedMediaId),
+      ),
     );
     const length = finalPrompt(estimated, references.length).length;
     if (length > 10000) {
@@ -427,7 +431,7 @@ export default function ChatPanel({
             sourceUrl={
               chosen && generatedUrl ? generatedUrl : (previewUrl ?? "")
             }
-            messages={messages}
+            messages={branch}
           />
         )}
       </div>

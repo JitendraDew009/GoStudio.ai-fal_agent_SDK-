@@ -90,15 +90,16 @@ export default function TextStart() {
         },
       ],
     };
+    media.context = { brief, messageIds: project.messages.map((m) => m.id) };
     await saveConversation(project);
     localStorage.removeItem(key);
     openProject(project);
   }
   return (
-    <div className="mx-auto grid w-full max-w-xl gap-4 rounded-3xl border border-border bg-sidebar p-5 text-left shadow-xl">
+    <div className="mx-auto grid w-full max-w-xl gap-3 rounded-3xl border border-border bg-sidebar p-4 text-left shadow-xl">
       <fieldset
         disabled={status === "generating"}
-        className="grid min-w-0 gap-4"
+        className="grid min-w-0 gap-3"
       >
         <label className="grid gap-2 font-semibold">
           Describe your image

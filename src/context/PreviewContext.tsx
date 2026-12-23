@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { activeMessages, restoreVersion } from "@/lib/versionContext";
 import { useAutosave } from "./useAutosave";
 import { useEdits } from "./useEdits";
 import { useProject } from "@/context/ProjectContext";
@@ -110,20 +111,29 @@ export function PreviewProvider({
   }, []);
 
   // Store completed generation
-  const completeGeneration = useCallback(
-    (media: GeneratedMedia, url: string) => {
-      setGeneratedMedia((previous) => [...previous, media]);
+  function completeGeneration(media: GeneratedMedia, url: string) {
+    const messages = activeMessages(
+      edits.current.messages,
+      generatedMedia,
+      selectedMediaId,
+    );
+    const context = {
+      messageIds: messages.map((m) => m.id),
+      brief: {
+        ...edits.current.briefState,
+        processed: messages.filter((m) => m.role === "user").length,
+      },
+    };
+    setGeneratedMedia((previous) => [...previous, { ...media, context }]);
 
-      setGeneratedUrl(url);
-      edit({
-        selectedMediaId: media.id,
-        useOriginal: false,
-        falConversationId: null,
-      });
-      setStatus("completed");
-    },
-    [edit],
-  );
+    setGeneratedUrl(url);
+    edit({
+      selectedMediaId: media.id,
+      useOriginal: false,
+      falConversationId: null,
+    });
+    setStatus("completed");
+  }
 
   // Handle generation failure
   const failGeneration = useCallback(() => {
@@ -142,18 +152,16 @@ export function PreviewProvider({
     setStatus("idle");
   }, [edit]);
 
-  const selectGeneratedMedia = useCallback(
-    (media: GeneratedMedia, url: string) => {
-      setGeneratedUrl(url);
-      edit({
-        selectedMediaId: media.id,
-        useOriginal: false,
-        falConversationId: null,
-      });
-      setStatus("completed");
-    },
-    [edit],
-  );
+  function selectGeneratedMedia(media: GeneratedMedia, url: string) {
+    setGeneratedUrl(url);
+    edit({
+      ...restoreVersion(edits.current.messages, generatedMedia, media),
+      selectedMediaId: media.id,
+      useOriginal: false,
+      falConversationId: null,
+    });
+    setStatus("completed");
+  }
 
   return (
     <PreviewContext.Provider

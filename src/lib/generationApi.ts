@@ -162,13 +162,6 @@ export async function submitGenerationRequest(
 
     throw new Error("Unable to connect to the server. Please try again.");
   }
-  // Handle duplicate generation
-  if (response.status === 409) {
-    throw new Error(
-      "This request was already submitted. Check your generation history before trying again.",
-    );
-  }
-
   // Handle oversized uploads
   if (response.status === 413) {
     throw new Error("File must be 4 MB or smaller.");

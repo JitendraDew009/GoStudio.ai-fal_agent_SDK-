@@ -370,8 +370,8 @@ export default function GenerationApproval({
           {/* Mock mode disclosure */}
           <div className="rounded-xl border border-warning/20 bg-warning/10 p-3">
             <p className="text-xs leading-5 text-warning">
-              Mock mode · The server validates your request. This preview runs
-              locally and uses no generation credits.
+              The optional mock preview runs locally and uses no generation
+              credits.
             </p>
           </div>
 

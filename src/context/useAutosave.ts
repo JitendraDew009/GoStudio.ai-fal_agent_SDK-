@@ -1,3 +1,4 @@
+import { activeMessages } from "@/lib/versionContext";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useProject } from "./ProjectContext";
 import type { useEdits } from "./useEdits";
@@ -41,7 +42,12 @@ export function useAutosave(
           .map((m, i) => i + 1 + ". " + m.content)
           .join("\n") || null
       : confirmed && brief && isBriefComplete(brief)
-        ? buildGenerationPrompt(brief, extractRefinements(messages))
+        ? buildGenerationPrompt(
+            brief,
+            extractRefinements(
+              activeMessages(messages, generatedMedia, selectedMediaId),
+            ),
+          )
         : null;
     return {
       ...identity,
