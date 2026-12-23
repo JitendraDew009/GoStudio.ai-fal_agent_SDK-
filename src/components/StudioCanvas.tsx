@@ -17,7 +17,7 @@ type StudioCanvasProps = {
   previewUrl: string;
   fileName: string;
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  onRemove: () => void;
+  onBack: () => void;
 };
 
 type CanvasView = "original" | "generated" | "compare";
@@ -157,7 +157,7 @@ function CanvasContent({
   previewUrl,
   fileName,
   onFileChange,
-  onRemove,
+  onBack,
 }: StudioCanvasProps) {
   const {
     generatedUrl,
@@ -460,10 +460,11 @@ function CanvasContent({
 
           <button
             type="button"
-            onClick={onRemove}
-            className="rounded-lg px-4 py-2 text-sm text-muted transition hover:bg-red-50 hover:text-red-600"
+            onClick={onBack}
+            title="Leave the editor and return to the start screen"
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium transition hover:bg-surface-hover"
           >
-            Remove
+            <Icon name="back" size={16} /> Back to start
           </button>
         </div>
       </div>

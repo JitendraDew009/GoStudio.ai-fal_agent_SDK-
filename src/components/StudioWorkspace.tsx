@@ -175,7 +175,7 @@ function Workspace({
     handleProductSelection(file);
   }
 
-  async function handleRemove(discard = false) {
+  async function leaveEditor(discard = false) {
     if (!discard && !(await save())) return;
     setMobileMode("studio");
     setPreset("");
@@ -299,7 +299,7 @@ function Workspace({
                 onFileChange={handleFileChange}
                 onFileSelect={handleProductSelection}
                 onUrlImport={handleProductSelection}
-                onRemove={() => void handleRemove()}
+                onRemove={() => void leaveEditor()}
               />
               <div className="lg:hidden">
                 <RecentProjects
@@ -357,7 +357,7 @@ function Workspace({
                   previewUrl={previewUrl}
                   fileName={selectedFile.name}
                   onFileChange={handleFileChange}
-                  onRemove={() => void handleRemove()}
+                  onBack={() => void leaveEditor()}
                 />
               </div>
             </div>
@@ -456,7 +456,7 @@ function Workspace({
             </button>
             <button
               className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-primary py-3 font-semibold text-background hover:bg-primary-hover"
-              onClick={() => void handleRemove(label === "Retry save")}
+              onClick={() => void leaveEditor(label === "Retry save")}
             >
               <Icon name="plus" />
               {label === "Retry save" ? "Discard changes" : "New project"}
