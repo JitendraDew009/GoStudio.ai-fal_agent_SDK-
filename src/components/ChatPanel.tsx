@@ -1,6 +1,7 @@
 "use client";
 
 import { activeMessages } from "@/lib/versionContext";
+import { postStudioForm } from "@/lib/studioRequest";
 import { addPhotos } from "@/components/studio/prepareReference";
 import {
   useImperativeHandle,
@@ -248,11 +249,11 @@ export default function ChatPanel({
         formData.append("conversationId", falConversationId);
       }
 
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        body: formData,
-        signal: controller.signal,
-      });
+      const response = await postStudioForm(
+        "/api/chat",
+        formData,
+        controller.signal,
+      );
 
       const data = await response.json();
 

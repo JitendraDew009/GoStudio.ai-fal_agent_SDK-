@@ -1,3 +1,4 @@
+import { postStudioForm } from "./studioRequest";
 import { addPhotos } from "@/components/studio/prepareReference";
 import type { Platform } from "@/types/creative";
 
@@ -143,12 +144,7 @@ export async function submitGenerationRequest(
   let response: Response;
 
   try {
-    response = await fetch("/api/generate", {
-      method: "POST",
-      body: formData,
-      signal: input.signal,
-      cache: "no-store",
-    });
+    response = await postStudioForm("/api/generate", formData, input.signal);
   } catch (error) {
     if (input.signal?.aborted) {
       throw error;
@@ -164,7 +160,9 @@ export async function submitGenerationRequest(
   }
   // Handle oversized uploads
   if (response.status === 413) {
-    throw new Error("File must be 4 MB or smaller.");
+    throw new Error(
+      "Upload too large. Use a smaller photo or fewer references.",
+    );
   }
 
   // Parse response

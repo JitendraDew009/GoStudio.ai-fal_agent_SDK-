@@ -1,3 +1,4 @@
+import { readStudioForm } from "@/lib/studioRequest";
 import { readReferences } from "@/lib/references";
 import { createHash } from "node:crypto";
 import { buildImageEditRequest } from "@/lib/falImageRequest";
@@ -52,7 +53,9 @@ export async function POST(request: Request) {
   let formData: FormData;
 
   try {
-    formData = await request.formData();
+    const body = await readStudioForm(request);
+    if (body instanceof Response) return body;
+    formData = body;
   } catch {
     return Response.json(
       { error: "Unable to read form data." },

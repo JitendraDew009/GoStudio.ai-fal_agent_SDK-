@@ -1,3 +1,4 @@
+import { readStudioForm } from "@/lib/studioRequest";
 import { capabilities, trustedOrigin } from "@/lib/capabilities";
 import { getGenerationSession } from "@/lib/generationSession";
 import { createHmac } from "node:crypto";
@@ -56,7 +57,9 @@ export async function POST(request: Request) {
 
   // Read form data
   try {
-    formData = await request.formData();
+    const body = await readStudioForm(request);
+    if (body instanceof Response) return body;
+    formData = body;
   } catch {
     return Response.json(
       { error: "Unable to read form data" },

@@ -1,4 +1,5 @@
 "use client";
+import { postStudioForm } from "@/lib/studioRequest";
 import { addPhotos } from "@/components/studio/prepareReference";
 import { isPlatform, ratioFor } from "@/lib/campaign";
 import { finalPrompt } from "@/lib/references";
@@ -135,10 +136,7 @@ export default function ClarificationPanel({
 
       formData.append("preserveProduct", String(brief.preserveProduct));
 
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        body: formData,
-      });
+      const response = await postStudioForm("/api/chat", formData);
 
       const data = await response.json();
 
