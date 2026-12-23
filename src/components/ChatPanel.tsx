@@ -1,6 +1,14 @@
 "use client";
 
-import { useMemo, useEffect, useRef, useState } from "react";
+import {
+  useImperativeHandle,
+  type RefObject,
+  type Ref,
+  useMemo,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import Image from "next/image";
 import { usePreview } from "@/context/PreviewContext";
@@ -15,7 +23,10 @@ import { prepareReference } from "./studio/prepareReference";
 import ClarificationPanel from "./ClarificationPanel";
 import Icon from "./ui/Icon";
 
+export type ChatHandle = { attach: (file: File) => void };
 type ChatPanelProps = {
+  ref: Ref<ChatHandle>;
+  dragRef: RefObject<File | null>;
   selectedFile: File;
 };
 
@@ -40,7 +51,11 @@ const suggestions = [
   },
 ];
 
-export default function ChatPanel({ selectedFile }: ChatPanelProps) {
+export default function ChatPanel({
+  selectedFile,
+  ref,
+  dragRef,
+}: ChatPanelProps) {
   const { activeProject, previewUrl } = useProject();
   const { generatedUrl, generatedMedia, selectedMediaId, status } =
     usePreview();
@@ -77,6 +92,13 @@ export default function ChatPanel({ selectedFile }: ChatPanelProps) {
   const picker = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   const busy = confirming || isLoading || preparing || status === "generating";
+  const [dropping, setDropping] = useState(false);
+  useImperativeHandle(ref, () => ({
+    attach(file) {
+      void attach([file]);
+      editor.current?.focus();
+    },
+  }));
   async function attach(files: File[]) {
     if (busy || !files.length) return;
     if (references.length + files.length > MAX_REFERENCES) {
@@ -86,7 +108,9 @@ export default function ChatPanel({ selectedFile }: ChatPanelProps) {
     setError("");
     setPreparing(true);
     try {
-      const ready = await Promise.all(files.map(prepareReference));
+      const ready = await Promise.all(
+        files.map((file) => prepareReference(file)),
+      );
       setReferences((previous) => [...previous, ...ready]);
     } catch (error) {
       setError(
@@ -397,10 +421,24 @@ export default function ChatPanel({ selectedFile }: ChatPanelProps) {
         }}
         onSubmit={handleSubmit}
         data-expanded={expanded}
-        onDragOver={(e) => e.preventDefault()}
+        data-dropping={dropping}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+          setDropping(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node))
+            setDropping(false);
+        }}
         onDrop={(e) => {
           e.preventDefault();
-          void attach(Array.from(e.dataTransfer.files));
+          setDropping(false);
+          const internal =
+            e.dataTransfer.getData("application/x-studio-photo") &&
+            dragRef.current;
+          void attach(internal ? [internal] : Array.from(e.dataTransfer.files));
+          editor.current?.focus();
         }}
         className="m-4 mt-0 rounded-2xl border border-border bg-surface p-3 transition focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/10"
       >
@@ -409,7 +447,7 @@ export default function ChatPanel({ selectedFile }: ChatPanelProps) {
           type="file"
           ref={picker}
           multiple
-          accept="image/png,image/jpeg,image/webp,image/svg+xml,video/mp4,video/webm,video/quicktime"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml"
           aria-label="Reference files"
           onChange={(e) => {
             void attach(Array.from(e.target.files ?? []));
@@ -489,8 +527,8 @@ export default function ChatPanel({ selectedFile }: ChatPanelProps) {
               type="button"
               className="flex h-10 w-10 items-center justify-center border border-border hover:bg-surface-hover"
               disabled={busy}
-              aria-label="Attach logos, images or videos"
-              title="Attach logos, images or videos"
+              aria-label="Attach photos or logos"
+              title="Attach photos or logos"
               onClick={() => picker.current?.click()}
             >
               <Icon name="plus" size={23} />

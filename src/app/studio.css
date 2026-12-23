@@ -872,3 +872,9 @@
     transition: none;
   }
 }
+
+.assistant > form[data-dropping="true"] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  box-shadow: 0 0 0 2px var(--primary);
+}

@@ -26,17 +26,20 @@ export default function RecentProjects({
       .then((projects) => {
         if (!active) return;
         setItems(
-          projects.slice(0, 3).map((project) => {
-            const blob =
-              project.generatedMedia
-                ?.filter((item) => item.type === "image" && item.blob)
-                .at(-1)?.blob ?? project.productImage;
-            const url = blob.type.startsWith("image/")
-              ? URL.createObjectURL(blob)
-              : "";
-            if (url) urls.push(url);
-            return { project, url };
-          }),
+          projects
+            .filter((p) => p.productImage.type.startsWith("image/"))
+            .slice(0, 3)
+            .map((project) => {
+              const blob =
+                project.generatedMedia
+                  ?.filter((item) => item.type === "image" && item.blob)
+                  .at(-1)?.blob ?? project.productImage;
+              const url = blob.type.startsWith("image/")
+                ? URL.createObjectURL(blob)
+                : "";
+              if (url) urls.push(url);
+              return { project, url };
+            }),
         );
       })
       .catch(() => setItems([]));

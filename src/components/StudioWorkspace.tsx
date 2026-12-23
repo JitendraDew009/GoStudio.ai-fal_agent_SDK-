@@ -7,12 +7,12 @@ import {
   type ChangeEvent,
 } from "react";
 import { sampleProject } from "./studio/sample";
-import VideoChatPanel from "./VideoChatPanel";
+
 import ProductUpload from "./ProductUpload";
 import StudioCanvas from "./StudioCanvas";
-import ChatPanel from "./ChatPanel";
-import VideoUpload from "./VideoUpload";
-import VideoCanvas from "./VideoCanvas";
+import PhotoLibrary from "./studio/PhotoLibrary";
+import ChatPanel, { type ChatHandle } from "./ChatPanel";
+
 import RecentProjects from "./layout/RecentProjects";
 import AppSidebar from "./layout/AppSidebar";
 import StudioHeader from "./layout/StudioHeader";
@@ -72,7 +72,8 @@ function Workspace({
   } = useProject();
 
   const newProjectDialog = useRef<HTMLDialogElement>(null);
-  const videoDialog = useRef<HTMLDialogElement>(null);
+  const dragRef = useRef<File | null>(null);
+  const chat = useRef<ChatHandle>(null);
 
   const [error, setError] = useState("");
   const sidebarCollapsed = useSyncExternalStore(
@@ -95,9 +96,9 @@ function Workspace({
   }
 
   const [library, setLibrary] = useState(false);
-  async function openHistory(asLibrary = false) {
+  async function openHistory() {
     await save();
-    setLibrary(asLibrary);
+    setLibrary(false);
     setIsHistoryOpen(true);
     historyDialogRef.current?.showModal();
   }
@@ -106,8 +107,35 @@ function Workspace({
     historyDialogRef.current?.close();
   }
 
+  async function showLibrary() {
+    if (!(await save())) return;
+    setMobileMode("studio");
+    setLibrary(true);
+  }
+  const photos = (
+    <PhotoLibrary
+      dragRef={dragRef}
+      onUse={handleProductSelection}
+      onClose={() => setLibrary(false)}
+      onAttach={
+        selectedFile
+          ? (file) => {
+              chat.current?.attach(file);
+              if (window.matchMedia("(max-width:1023px)").matches) {
+                setMobileMode("chat");
+                setLibrary(false);
+              }
+            }
+          : undefined
+      }
+    />
+  );
   function handleNewProject() {
     if (!selectedFile) {
+      if (library) {
+        setLibrary(false);
+        return;
+      }
       document
         .querySelector<HTMLInputElement>('[accept^="image/jpeg"]')
         ?.click();
@@ -176,19 +204,17 @@ function Workspace({
           <div className="flex items-start justify-between border-b border-border px-5 py-5 sm:px-6">
             <div>
               <h2 id="projects-title" className="text-3xl font-semibold">
-                {library ? "Library" : "Projects"}
+                Projects
               </h2>
               <p className="mt-1 text-sm text-muted">
-                {library
-                  ? "Select a photo to start a new edit, or download it below."
-                  : "Continue a saved creative project."}
+                Continue a saved creative project.
               </p>
             </div>
             <button
               type="button"
               onClick={closeHistory}
               className="flex h-10 w-10 items-center justify-center rounded-xl text-muted transition hover:bg-surface-hover hover:text-foreground"
-              aria-label={library ? "Close library" : "Close projects"}
+              aria-label="Close projects"
             >
               <Icon
                 name="plus"
@@ -198,17 +224,7 @@ function Workspace({
             </button>
           </div>
           <div className="soft-scrollbar overflow-y-auto p-5 sm:p-6">
-            {library && error && (
-              <p role="alert" className="mb-3 text-danger">
-                {error}
-              </p>
-            )}
-            {isHistoryOpen && (
-              <HistoryPanel
-                library={library}
-                onUsePhoto={handleProductSelection}
-              />
-            )}
+            {isHistoryOpen && <HistoryPanel />}
           </div>
         </div>
       </dialog>
@@ -222,9 +238,9 @@ function Workspace({
         collapsed={sidebarCollapsed}
         onToggle={toggleSidebar}
         onNewProject={handleNewProject}
-        onLibrary={() => {
-          void openHistory(true);
-        }}
+        library={library}
+        onStudio={() => setLibrary(false)}
+        onLibrary={showLibrary}
         onOpenProjects={() => void openHistory()}
         onOpenProject={async (project) => {
           if (!(await save())) return;
@@ -259,7 +275,16 @@ function Workspace({
           onOpenProjects={() => void openHistory()}
         />
 
-        {!selectedFile || !previewUrl ? (
+        {library && !selectedFile ? (
+          <main className="soft-scrollbar min-h-0 flex-1 overflow-y-auto">
+            {error && (
+              <p role="alert" className="p-3 text-danger">
+                {error}
+              </p>
+            )}
+            {photos}
+          </main>
+        ) : !selectedFile || !previewUrl ? (
           <main tabIndex={-1} className="start-screen soft-scrollbar">
             <section>
               <h1 className="hidden sm:block">
@@ -313,40 +338,8 @@ function Workspace({
                 >
                   Explore sample project →
                 </button>
-                <button
-                  className="text-muted"
-                  onClick={() => videoDialog.current?.showModal()}
-                >
-                  Upload video
-                </button>
               </div>
-              <dialog
-                ref={videoDialog}
-                aria-label="Upload video"
-                className="m-auto w-[92%] max-w-lg rounded-2xl bg-sidebar p-4 text-foreground backdrop:bg-black/70"
-              >
-                <form method="dialog" className="mb-2 text-right">
-                  <button aria-label="Close video upload">×</button>
-                </form>
-                <VideoUpload
-                  onVideoSelect={(file) => {
-                    setError("");
-                    selectProduct(file);
-                  }}
-                />
-              </dialog>
             </section>
-          </main>
-        ) : selectedFile.type.startsWith("video/") ? (
-          <main className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1.8fr)_minmax(340px,400px)]">
-            <div className="soft-scrollbar min-h-0 min-w-0 overflow-y-auto">
-              <VideoCanvas
-                file={selectedFile}
-                previewUrl={previewUrl}
-                onRemove={() => void handleRemove()}
-              />
-            </div>
-            <VideoChatPanel selectedFile={selectedFile} />
           </main>
         ) : (
           <main
@@ -358,62 +351,76 @@ function Workspace({
                 mobileMode === "studio" ? "block" : "hidden"
               } lg:block`}
             >
-              <StudioCanvas
-                previewUrl={previewUrl}
-                fileName={selectedFile.name}
-                onFileChange={handleFileChange}
-                onRemove={() => void handleRemove()}
-              />
+              {library && photos}
+              <div hidden={library} className="h-full">
+                <StudioCanvas
+                  previewUrl={previewUrl}
+                  fileName={selectedFile.name}
+                  onFileChange={handleFileChange}
+                  onRemove={() => void handleRemove()}
+                />
+              </div>
             </div>
             <div
               className={`min-h-0 ${
                 mobileMode === "chat" ? "block" : "hidden"
               } lg:block`}
             >
-              <ChatPanel key={previewUrl} selectedFile={selectedFile} />
+              <ChatPanel
+                ref={chat}
+                dragRef={dragRef}
+                key={previewUrl}
+                selectedFile={selectedFile}
+              />
             </div>
           </main>
         )}
       </div>
 
-      {!selectedFile?.type.startsWith("video/") && (
-        <nav
-          aria-label="Mobile workspace"
-          className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-3 border-t border-border bg-sidebar px-2 pb-[env(safe-area-inset-bottom)] lg:hidden"
-        >
-          {(
-            [
-              ["studio", "Studio", "studio"],
-              ["chat", "Chat", "chat"],
-              ["projects", "Projects", "projects"],
-            ] as const
-          ).map(([mode, label, icon]) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => {
-                if (mode === "projects") {
-                  openHistory();
-                  return;
-                }
-                if (!selectedFile && mode === "chat") {
-                  document
-                    .querySelector<HTMLInputElement>('[accept^="image/jpeg"]')
-                    ?.click();
-                  return;
-                }
-                setMobileMode(mode);
-              }}
-              className={`flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium transition ${
-                mobileMode === mode ? "text-primary" : "text-muted"
-              }`}
-            >
-              <Icon name={icon} size={18} />
-              {label}
-            </button>
-          ))}
-        </nav>
-      )}
+      <nav
+        aria-label="Mobile workspace"
+        className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-4 border-t border-border bg-sidebar px-2 pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        {(
+          [
+            ["studio", "Studio", "studio"],
+            ["chat", "Chat", "chat"],
+            ["library", "Library", "image"],
+            ["projects", "Projects", "projects"],
+          ] as const
+        ).map(([mode, label, icon]) => (
+          <button
+            key={mode}
+            type="button"
+            onClick={() => {
+              if (mode === "library") {
+                void showLibrary();
+                return;
+              }
+              setLibrary(false);
+              if (mode === "projects") {
+                openHistory();
+                return;
+              }
+              if (!selectedFile && mode === "chat") {
+                document
+                  .querySelector<HTMLInputElement>('[accept^="image/jpeg"]')
+                  ?.click();
+                return;
+              }
+              setMobileMode(mode);
+            }}
+            className={`flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium transition ${
+              (library ? mode === "library" : mobileMode === mode)
+                ? "text-primary"
+                : "text-muted"
+            }`}
+          >
+            <Icon name={icon} size={18} />
+            {label}
+          </button>
+        ))}
+      </nav>
 
       <dialog
         ref={newProjectDialog}

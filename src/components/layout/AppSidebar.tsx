@@ -9,6 +9,8 @@ type AppSidebarProps = {
   collapsed: boolean;
   onToggle: () => void;
   onNewProject: () => void;
+  library: boolean;
+  onStudio: () => void;
   onLibrary: () => void;
   onOpenProjects: () => void;
   onOpenProject: (project: Conversation) => void;
@@ -18,6 +20,8 @@ export default function AppSidebar({
   collapsed,
   onToggle,
   onNewProject,
+  library,
+  onStudio,
   onLibrary,
   onOpenProjects,
   onOpenProject,
@@ -54,9 +58,14 @@ export default function AppSidebar({
       <nav className="mt-5 space-y-1 px-3" aria-label="Primary navigation">
         <button
           type="button"
-          onClick={() => document.querySelector<HTMLElement>("main")?.focus()}
-          aria-current="page"
-          className={`${navItem} bg-primary/10 text-primary`}
+          onClick={() => {
+            onStudio();
+            document.querySelector<HTMLElement>("main")?.focus();
+          }}
+          aria-current={library ? undefined : "page"}
+          className={
+            navItem + (library ? " text-muted" : " bg-primary/10 text-primary")
+          }
           title={collapsed ? "Studio" : undefined}
         >
           <Icon name="studio" size={18} />
@@ -74,7 +83,13 @@ export default function AppSidebar({
         <button
           type="button"
           onClick={onLibrary}
-          className={`${navItem} text-muted hover:bg-surface-hover hover:text-foreground`}
+          aria-current={library ? "page" : undefined}
+          className={
+            navItem +
+            (library
+              ? " bg-primary/10 text-primary"
+              : " text-muted hover:bg-surface-hover")
+          }
           title={collapsed ? "Library" : undefined}
         >
           <Icon name="image" size={18} />

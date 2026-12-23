@@ -20,13 +20,7 @@ type HistoryProject = {
   versions: { id: string; url: string }[];
 };
 
-export default function HistoryPanel({
-  library = false,
-  onUsePhoto,
-}: {
-  library?: boolean;
-  onUsePhoto?: (file: File) => void;
-}) {
+export default function HistoryPanel() {
   const { openProject, clearProject } = useProject();
   const {
     autosave: { projectId: currentId, dirty },
@@ -159,89 +153,16 @@ export default function HistoryPanel({
           ◈
         </div>
 
-        <h3 className="text-lg font-semibold">
-          {library ? "No saved assets yet" : "No saved projects yet"}
-        </h3>
+        <h3 className="text-lg font-semibold">No saved projects yet</h3>
 
         <p className="mt-2 text-sm leading-6 text-muted">
-          {library
-            ? "Save a project to access its original and versions here."
-            : "Save a project to revisit your conversations and creative preferences here."}
+          Save a project to revisit your conversations and creative preferences
+          here.
         </p>
       </div>
     );
   }
 
-  // Selected project details
-  if (library && onUsePhoto)
-    return (
-      <div className="project-grid">
-        {projects.flatMap(({ conversation, imageUrl, versions }) =>
-          [{ url: imageUrl, id: "original" }, ...versions].map(
-            ({ id, url }, index) => {
-              const media = conversation.generatedMedia?.find(
-                (item) => item.id === id,
-              );
-              const title =
-                conversation.title + " · " + (index ? "V" + index : "Original");
-              const fileName = index
-                ? media?.fileName ||
-                  "version-" +
-                    index +
-                    "." +
-                    (media?.blob?.type.split("/")[1] || "png")
-                : conversation.productImage.name;
-              return (
-                <div
-                  key={conversation.id + id}
-                  className="overflow-hidden rounded-2xl border border-border bg-surface"
-                >
-                  {!index &&
-                  conversation.productImage.type.startsWith("video/") ? (
-                    <video controls src={url} className="h-52 w-full" />
-                  ) : (
-                    <button
-                      type="button"
-                      aria-label={"Use " + title + " as product photo"}
-                      disabled={dirty}
-                      onClick={() => {
-                        const blob = media?.blob;
-                        onUsePhoto(
-                          blob
-                            ? new File([blob], fileName, { type: blob.type })
-                            : conversation.productImage,
-                        );
-                      }}
-                      className="group relative block w-full overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
-                    >
-                      <Image
-                        src={url}
-                        alt={title}
-                        unoptimized
-                        width={320}
-                        height={240}
-                        className="h-52 w-full object-contain"
-                      />
-                      <span className="absolute bottom-2 right-2 rounded-lg bg-black/80 px-3 py-1.5 text-xs font-medium text-white transition group-hover:bg-primary group-hover:text-background group-focus-visible:bg-primary group-focus-visible:text-background">
-                        {dirty ? "Save first" : "Use photo"}
-                      </span>
-                    </button>
-                  )}
-                  <a
-                    href={url}
-                    className="block truncate border-t border-border p-4 text-primary"
-                    title={title}
-                    download={fileName}
-                  >
-                    ↓ {title}
-                  </a>
-                </div>
-              );
-            },
-          ),
-        )}
-      </div>
-    );
   function details(project: HistoryProject) {
     const { conversation, imageUrl, versions } = project;
     const selected =
@@ -342,30 +263,39 @@ export default function HistoryPanel({
           Saved locally · {conversation.productImage.name}
         </p>
         <div className="project-actions">
-          {!deleteConfirmationOpen && (
-            <button
-              type="button"
-              disabled={isDeleting || dirty}
-              title={
-                dirty
-                  ? "Save your changes before switching projects"
-                  : undefined
-              }
-              onClick={(event) => {
-                openProject(
-                  version && selected
-                    ? { ...conversation, selectedGenerationId: selected.id }
-                    : conversation,
-                );
+          {!deleteConfirmationOpen &&
+            (conversation.productImage.type.startsWith("video/") ? (
+              <a
+                href={imageUrl}
+                className="rounded-xl border border-border p-3"
+                download={conversation.productImage.name}
+              >
+                Download original
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled={isDeleting || dirty}
+                title={
+                  dirty
+                    ? "Save your changes before switching projects"
+                    : undefined
+                }
+                onClick={(event) => {
+                  openProject(
+                    version && selected
+                      ? { ...conversation, selectedGenerationId: selected.id }
+                      : conversation,
+                  );
 
-                event.currentTarget.closest("dialog")?.close();
-              }}
-              className="bg-primary text-background transition hover:bg-primary-hover disabled:opacity-50"
-            >
-              <Icon name="projects" size={20} />{" "}
-              {dirty ? "Save first" : "Open project"}
-            </button>
-          )}
+                  event.currentTarget.closest("dialog")?.close();
+                }}
+                className="bg-primary text-background transition hover:bg-primary-hover disabled:opacity-50"
+              >
+                <Icon name="projects" size={20} />{" "}
+                {dirty ? "Save first" : "Open project"}
+              </button>
+            ))}
 
           {/* Delete project */}
           {deleteConfirmationOpen ? (
@@ -594,13 +524,19 @@ export default function HistoryPanel({
             >
               {/* Thumbnail */}
               <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-background">
-                <Image
-                  src={project.versions.at(-1)?.url ?? imageUrl}
-                  alt="Saved product"
-                  fill
-                  unoptimized
-                  className="object-contain p-2"
-                />
+                {conversation.productImage.type.startsWith("video/") ? (
+                  <span className="grid h-full place-items-center">
+                    Archived clip
+                  </span>
+                ) : (
+                  <Image
+                    src={project.versions.at(-1)?.url ?? imageUrl}
+                    alt="Saved product"
+                    fill
+                    unoptimized
+                    className="object-contain p-2"
+                  />
+                )}
               </div>
 
               {/* Project information */}

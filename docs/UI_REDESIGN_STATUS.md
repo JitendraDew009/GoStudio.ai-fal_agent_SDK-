@@ -45,6 +45,10 @@
 The Creative assistant accepts up to three references in a message. Use the plus button, paste, or drop files. Send a message after adding or removing references to update the next edit. Saved projects keep the submitted references in IndexedDB.
 
 - Images include PNG, JPEG, WebP and SVG up to 12 MB. The browser converts SVG logos and large images to WebP.
-- For browser-supported MP4, WebM and MOV clips up to 100 MB, the browser samples frames at 15%, 50% and 85%. Only a strip of stills is submitted. Audio and the source clip stay local.
+- The image editor accepts photos and logos only. Previously saved clips remain available for download in Projects.
 - Live chat and approved image edits use the product first, followed by the reference images. Mock mode validates references without performing AI analysis.
-- Browser checks covered long prompts, SVG and photo attachments, local MP4 frame extraction, removal, save and reopen, and Library. Tests verify request ordering, validation and approval. Live provider output was not tested.
+- Browser checks covered long prompts, SVG and photo attachments, removal, save and reopen, and Library. Tests verify request ordering, validation and approval. Live provider output was not tested.
+
+## Photo library and canvas
+
+Library stores uploads locally in IndexedDB alongside saved projects. Use photo starts a separate project. In the editor, drag an image into the composer or choose Attach. Sending stays manual. Zoom controls hide after 1.5 seconds of inactivity and return on interaction. Login campaigns rotate every five seconds with pause and manual controls.
