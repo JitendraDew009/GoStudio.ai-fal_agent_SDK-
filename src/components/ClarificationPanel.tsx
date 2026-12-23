@@ -1,9 +1,11 @@
 "use client";
+import { isPlatform, ratioFor } from "@/lib/campaign";
+import { finalPrompt } from "@/lib/references";
 import { usePreview } from "@/context/PreviewContext";
 import Image from "next/image";
 import { resolveBrief } from "@/lib/resolveBrief";
 import SaveProjectButton from "./SaveProjectButton";
-import { useProject } from "@/context/ProjectContext";
+
 import type { GenerationState } from "@/types/generation";
 import type { ConversationMessage } from "@/types/conversation";
 import { useReducer, useCallback } from "react";
@@ -18,6 +20,8 @@ import { generationReducer } from "@/lib/generationReducer";
 import { initialGenerationState } from "@/types/generation";
 
 type ClarificationPanelProps = {
+  sourceUrl: string;
+  sourceLabel: string;
   pendingReferences: boolean;
   prompt: string;
   selectedFile: File;
@@ -25,13 +29,15 @@ type ClarificationPanelProps = {
 };
 
 export default function ClarificationPanel({
+  sourceUrl: previewUrl,
+  sourceLabel,
   pendingReferences,
   prompt,
   selectedFile,
   messages,
 }: ClarificationPanelProps) {
   // Creative brief state
-  const { previewUrl } = useProject();
+
   const { generatedUrl } = usePreview();
 
   const {
@@ -43,7 +49,7 @@ export default function ClarificationPanel({
     value: CreativeBrief | ((prev: CreativeBrief) => CreativeBrief),
   ) {
     edit({
-      briefState: typeof value === "function" ? value(briefState) : value,
+      briefState: typeof value === "function" ? value(brief) : value,
       confirmed: false,
     });
   }
@@ -72,12 +78,7 @@ export default function ClarificationPanel({
   function handleSelection(option: string) {
     if (!question) return;
 
-    if (
-      question.id === "platform" &&
-      (option === "Instagram" ||
-        option === "Website" ||
-        option === "Marketplace")
-    ) {
+    if (question.id === "platform" && isPlatform(option)) {
       setBrief((previous) => ({
         ...previous,
         platform: option,
@@ -99,6 +100,7 @@ export default function ClarificationPanel({
   function handleEdit() {
     setBrief({
       ...initialCreativeBrief,
+      processed: brief.processed,
       prompt,
     });
 
@@ -127,6 +129,9 @@ export default function ClarificationPanel({
       formData.append("image", selectedFile);
       formData.append("platform", brief.platform);
       formData.append("style", brief.style);
+      formData.append("ratio", ratioFor(brief.platform, brief.ratio));
+      for (const step of refinements) formData.append("refinement", step);
+      for (const file of references) formData.append("reference", file);
 
       formData.append("preserveProduct", String(brief.preserveProduct));
 
@@ -169,6 +174,11 @@ export default function ClarificationPanel({
   );
   const request = messages.findLast((item) => item.role === "user");
   const references = request?.references ?? [];
+  const length = finalPrompt(
+    isBriefComplete(brief) ? buildGenerationPrompt(brief, refinements) : "",
+    references.length,
+  ).length;
+  const tooLong = length > 10000;
   // Completed preferences
   if (isBriefComplete(brief)) {
     return (
@@ -246,7 +256,7 @@ export default function ClarificationPanel({
             <button
               type="button"
               onClick={handleConfirm}
-              disabled={isPreparing}
+              disabled={isPreparing || tooLong || pendingReferences}
               className="mt-5 h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isPreparing
@@ -257,8 +267,13 @@ export default function ClarificationPanel({
             </button>
           )}
 
-          {/* Ready state */}
-          {generation.status === "ready" && (
+          {tooLong && (
+            <p role="alert" className="text-danger">
+              Shorten your instructions by {length - 10000} characters before
+              approving.
+            </p>
+          )}
+          {!tooLong && generation.status === "ready" && (
             <div
               ref={showReview}
               className="mt-4 rounded-2xl border border-border bg-surface-elevated p-4"
@@ -282,7 +297,8 @@ export default function ClarificationPanel({
               </div>
 
               <p className="mt-2 text-xs text-muted">
-                Your creative instructions are prepared.
+                Source · {sourceLabel} · {brief.platform}{" "}
+                {brief.platform && ratioFor(brief.platform, brief.ratio)}
               </p>
 
               {/* Expandable prompt preview */}
@@ -345,7 +361,16 @@ export default function ClarificationPanel({
                 className="min-w-0 disabled:opacity-50"
               >
                 <GenerationApproval
-                  key={effectiveGenerationPrompt + (request?.id ?? "")}
+                  key={
+                    effectiveGenerationPrompt +
+                    (request?.id ?? "") +
+                    sourceLabel
+                  }
+                  ratio={
+                    brief.platform
+                      ? ratioFor(brief.platform, brief.ratio)
+                      : "1:1"
+                  }
                   references={references}
                   generationPrompt={effectiveGenerationPrompt}
                   selectedFile={selectedFile}

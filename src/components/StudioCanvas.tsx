@@ -8,6 +8,7 @@ import { usePreview } from "@/context/PreviewContext";
 
 import type { GeneratedMedia } from "@/types/generation";
 
+import ExportImage from "./studio/ExportImage";
 import GenerationGallery from "./GenerationGallery";
 import Icon from "./ui/Icon";
 import ZoomSurface from "./studio/ZoomSurface";
@@ -320,21 +321,12 @@ function CanvasContent({
           <Icon name="fullscreen" />
         </button>
         {hasGeneratedImage && currentImageUrl && (
-          <a
-            className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-semibold text-[#07120f]"
-            download={
-              "product-studio-" +
-              (isMock ? "mock-" : "") +
-              "v" +
-              versionNumber +
-              "." +
-              (selectedMedia?.blob?.type.split("/")[1] || "png")
-            }
-            href={currentImageUrl}
-          >
-            <Icon name="download" />
-            Download V{versionNumber}
-          </a>
+          <ExportImage
+            key={selectedId}
+            media={selectedMedia}
+            version={versionNumber}
+            url={currentImageUrl}
+          />
         )}
       </div>
       {/* Main canvas */}

@@ -115,7 +115,11 @@ export function PreviewProvider({
       setGeneratedMedia((previous) => [...previous, media]);
 
       setGeneratedUrl(url);
-      edit({ selectedMediaId: media.id });
+      edit({
+        selectedMediaId: media.id,
+        useOriginal: false,
+        falConversationId: null,
+      });
       setStatus("completed");
     },
     [edit],
@@ -141,7 +145,11 @@ export function PreviewProvider({
   const selectGeneratedMedia = useCallback(
     (media: GeneratedMedia, url: string) => {
       setGeneratedUrl(url);
-      edit({ selectedMediaId: media.id });
+      edit({
+        selectedMediaId: media.id,
+        useOriginal: false,
+        falConversationId: null,
+      });
       setStatus("completed");
     },
     [edit],

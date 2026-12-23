@@ -4,6 +4,7 @@ import { initialCreativeBrief, type CreativeBrief } from "@/types/creative";
 
 type Snapshot = {
   title: string;
+  useOriginal: boolean;
   messages: ConversationMessage[];
   references: File[];
   briefState: CreativeBrief;
@@ -25,6 +26,7 @@ export function useEdits(
     past: [],
     future: [],
     current: {
+      useOriginal: project?.useOriginal ?? false,
       title: project?.title ?? "",
       messages: project?.messages ?? [],
       references:

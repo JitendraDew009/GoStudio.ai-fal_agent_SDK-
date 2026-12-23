@@ -6,6 +6,7 @@ import { usePreview } from "@/context/PreviewContext";
 
 import { submitGenerationRequest } from "@/lib/generationApi";
 
+import { TerminalJobError } from "@/lib/generationResultApi";
 import { pollImageGeneration } from "@/lib/imageGenerationPolling";
 
 import type { Platform } from "@/types/creative";
@@ -15,6 +16,7 @@ type LiveGenerationButtonProps = {
   selectedFile: File;
   references: File[];
   platform: Platform;
+  ratio: import("@/lib/campaign").Ratio;
   approved: boolean;
 };
 
@@ -69,6 +71,7 @@ export default function LiveGenerationButton({
   selectedFile,
   references,
   platform,
+  ratio,
   approved,
 }: LiveGenerationButtonProps) {
   const {
@@ -143,8 +146,8 @@ export default function LiveGenerationButton({
 
     const confirmed = window.confirm(
       "Generate one real AI advertisement? " +
-        "This uploads your product photo to fal and " +
-        "may consume candidate credits.",
+        "This uploads your source photo and attached references to fal and " +
+        "may consume credits.",
     );
 
     if (!confirmed) return;
@@ -162,18 +165,19 @@ export default function LiveGenerationButton({
 
     startGeneration();
 
+    let storageKey = "";
     try {
       // Identify current generation operation
-      const storageKey = await createOperationStorageKey(
+      storageKey = await createOperationStorageKey(
         selectedFile,
-        generationPrompt,
+        generationPrompt + "\n" + ratio,
         platform,
         references,
       );
 
       controller.signal.throwIfAborted();
 
-      const savedOperation = sessionStorage.getItem(storageKey);
+      const savedOperation = localStorage.getItem(storageKey);
 
       let operation: PendingOperation = {
         operationId: crypto.randomUUID(),
@@ -197,12 +201,12 @@ export default function LiveGenerationButton({
             };
           }
         } catch {
-          sessionStorage.removeItem(storageKey);
+          localStorage.removeItem(storageKey);
         }
       }
 
       // Preserve the operation ID before submission
-      sessionStorage.setItem(storageKey, JSON.stringify(operation));
+      localStorage.setItem(storageKey, JSON.stringify(operation));
 
       let requestId = operation.requestId;
 
@@ -217,6 +221,7 @@ export default function LiveGenerationButton({
           approved,
           platform,
           mode: "live",
+          ratio,
           operationId: operation.operationId,
           signal: controller.signal,
         });
@@ -228,7 +233,7 @@ export default function LiveGenerationButton({
         requestId = response.requestId;
 
         // Save request ID for safe polling retries
-        sessionStorage.setItem(
+        localStorage.setItem(
           storageKey,
           JSON.stringify({
             operationId: operation.operationId,
@@ -271,6 +276,8 @@ export default function LiveGenerationButton({
         completeGeneration(
           {
             ...media,
+            platform,
+            ratio,
             prompt: generationPrompt,
             provider: "fal",
           },
@@ -281,7 +288,7 @@ export default function LiveGenerationButton({
       }
 
       // Completed operations can be cleared
-      sessionStorage.removeItem(storageKey);
+      localStorage.removeItem(storageKey);
 
       setSuccess(true);
       setProgress("");
@@ -290,6 +297,8 @@ export default function LiveGenerationButton({
         return;
       }
 
+      if (exception instanceof TerminalJobError && storageKey)
+        localStorage.removeItem(storageKey);
       const message =
         exception instanceof Error
           ? exception.message
@@ -363,7 +372,9 @@ export default function LiveGenerationButton({
         <div className="flex justify-between gap-4">
           <span className="text-muted">Platform</span>
 
-          <span className="font-medium">{platform}</span>
+          <span className="font-medium">
+            {platform} · {ratio}
+          </span>
         </div>
 
         <div className="flex justify-between gap-4">

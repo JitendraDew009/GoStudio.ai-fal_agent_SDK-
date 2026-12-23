@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import LiveGenerationButton from "./LiveGenerationButton";
 
+import { dimensions, type Ratio } from "@/lib/campaign";
 import type { Platform } from "@/types/creative";
 import { usePreview } from "@/context/PreviewContext";
 import { submitGenerationRequest } from "@/lib/generationApi";
@@ -13,18 +14,20 @@ type GenerationApprovalProps = {
   generationPrompt: string;
   selectedFile: File;
   references: File[];
+  ratio: Ratio;
   platform: Platform | null;
 };
 
 // Create a local mock advertisement
-async function createMockPreview(file: File): Promise<Blob> {
+async function createMockPreview(file: File, ratio: Ratio): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
 
   try {
     const canvas = document.createElement("canvas");
 
-    canvas.width = 1080;
-    canvas.height = 1080;
+    const [w, h] = dimensions[ratio];
+    canvas.width = w;
+    canvas.height = h;
 
     const context = canvas.getContext("2d");
 
@@ -33,25 +36,25 @@ async function createMockPreview(file: File): Promise<Blob> {
     }
 
     // Background gradient
-    const gradient = context.createLinearGradient(0, 0, 1080, 1080);
+    const gradient = context.createLinearGradient(0, 0, w, h);
 
     gradient.addColorStop(0, "#f4ede0");
     gradient.addColorStop(1, "#dcebe3");
 
     context.fillStyle = gradient;
-    context.fillRect(0, 0, 1080, 1080);
+    context.fillRect(0, 0, w, h);
 
     // Preserve image aspect ratio
-    const maxWidth = 880;
-    const maxHeight = 840;
+    const maxWidth = w * 0.82;
+    const maxHeight = h * 0.78;
 
     const scale = Math.min(maxWidth / bitmap.width, maxHeight / bitmap.height);
 
     const width = bitmap.width * scale;
     const height = bitmap.height * scale;
 
-    const x = (1080 - width) / 2;
-    const y = (1080 - height) / 2;
+    const x = (w - width) / 2;
+    const y = (h - height) / 2;
 
     // Product shadow
     context.save();
@@ -69,7 +72,7 @@ async function createMockPreview(file: File): Promise<Blob> {
     context.font = "500 22px Arial";
     context.textAlign = "center";
 
-    context.fillText("PRODUCT STUDIO · MOCK PREVIEW", 540, 1020);
+    context.fillText("PRODUCT STUDIO · MOCK PREVIEW", w / 2, h - 60);
 
     // Convert canvas into persistent Blob
     const blob = await new Promise<Blob>((resolve, reject) => {
@@ -93,6 +96,7 @@ export default function GenerationApproval({
   selectedFile,
   references,
   platform,
+  ratio,
 }: GenerationApprovalProps) {
   const {
     status,
@@ -106,6 +110,9 @@ export default function GenerationApproval({
   const [approval, setApproval] = useState<{
     prompt: string;
     file: File;
+    references: File[];
+    ratio: Ratio;
+    platform: Platform | null;
   } | null>(null);
 
   const [error, setError] = useState("");
@@ -120,7 +127,12 @@ export default function GenerationApproval({
   const pendingRef = useRef(false);
 
   const isApproved =
-    approval?.prompt === generationPrompt && approval?.file === selectedFile;
+    approval?.prompt === generationPrompt &&
+    approval.file === selectedFile &&
+    approval.platform === platform &&
+    approval.ratio === ratio &&
+    approval.references.length === references.length &&
+    references.every((f, i) => approval.references[i] === f);
 
   const isGenerating = status === "generating";
 
@@ -151,6 +163,9 @@ export default function GenerationApproval({
     setApproval({
       prompt: generationPrompt,
       file: selectedFile,
+      references: [...references],
+      ratio,
+      platform,
     });
   }
 
@@ -210,6 +225,8 @@ export default function GenerationApproval({
       const response = await submitGenerationRequest({
         prompt: generationPrompt,
         media: selectedFile,
+        platform: platform ?? undefined,
+        ratio,
         references,
         approved: isApproved,
         signal: controller.signal,
@@ -231,7 +248,7 @@ export default function GenerationApproval({
       setProgressMessage("Creating your local preview...");
 
       // Step 3: Generate local mock preview
-      const blob = await createMockPreview(selectedFile);
+      const blob = await createMockPreview(selectedFile, ratio);
 
       // Ignore outdated results
       if (requestId !== requestRef.current || controller.signal.aborted) {
@@ -243,6 +260,8 @@ export default function GenerationApproval({
         id: response.requestId,
         type: "image",
         provider: "mock",
+        platform: platform ?? undefined,
+        ratio,
 
         blob,
 
@@ -342,6 +361,7 @@ export default function GenerationApproval({
               generationPrompt={generationPrompt}
               selectedFile={selectedFile}
               platform={platform}
+              ratio={ratio}
               references={references}
               approved={isApproved}
             />

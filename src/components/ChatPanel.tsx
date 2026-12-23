@@ -16,6 +16,11 @@ import { useProject } from "@/context/ProjectContext";
 
 import type { ConversationMessage } from "@/types/conversation";
 
+import CampaignControls from "./studio/CampaignControls";
+import { resolveBrief } from "@/lib/resolveBrief";
+import { finalPrompt } from "@/lib/references";
+import { buildGenerationPrompt, extractRefinements } from "@/lib/promptBuilder";
+import { isBriefComplete } from "@/lib/clarification";
 import { MAX_REFERENCES } from "@/lib/references";
 import MessageReferences from "./studio/MessageReferences";
 import ReferenceTray from "./studio/ReferenceTray";
@@ -78,6 +83,20 @@ export default function ChatPanel({
     confirming,
   } = usePreview();
   const { references, falConversationId } = current;
+  const chosen = !current.useOriginal
+    ? generatedMedia[selectedIndex]?.blob
+    : undefined;
+  const source = useMemo(
+    () =>
+      chosen
+        ? new File(
+            [chosen],
+            "version-" + (selectedIndex + 1) + "." + chosen.type.split("/")[1],
+            { type: chosen.type },
+          )
+        : selectedFile,
+    [chosen, selectedIndex, selectedFile],
+  );
   const messages = useMemo(
     () => (pending ? [...current.messages, pending] : current.messages),
     [pending, current.messages],
@@ -172,6 +191,33 @@ export default function ChatPanel({
       createdAt: new Date().toISOString(),
     };
 
+    const nextMessages = [...current.messages, userMessage];
+    const briefState = resolveBrief(
+      {
+        ...current.briefState,
+        prompt: current.messages.length
+          ? current.briefState.prompt
+          : trimmedMessage,
+      },
+      nextMessages,
+    );
+    const estimated = buildGenerationPrompt(
+      {
+        ...briefState,
+        platform: briefState.platform ?? "Instagram",
+        style: briefState.style ?? "Premium",
+      },
+      extractRefinements(nextMessages),
+    );
+    const length = finalPrompt(estimated, references.length).length;
+    if (length > 10000) {
+      setError(
+        "Shorten the prompt by " +
+          (length - 10000) +
+          " characters to fit the combined brief.",
+      );
+      return;
+    }
     setPending(userMessage);
     setError("");
     const controller = new AbortController();
@@ -182,8 +228,11 @@ export default function ChatPanel({
       const formData = new FormData();
 
       formData.append("action", "chat");
+      if (briefState.platform) formData.append("platform", briefState.platform);
+      if (briefState.ratio) formData.append("ratio", briefState.ratio);
+      if (briefState.style) formData.append("style", briefState.style);
       formData.append("message", trimmedMessage);
-      formData.append("image", selectedFile);
+      formData.append("image", source);
       for (const file of references) formData.append("reference", file);
       // Identify follow-up messages
       const isFollowUp = messages.some((item) => item.role === "user");
@@ -205,6 +254,8 @@ export default function ChatPanel({
       if (controller.signal.aborted) return;
 
       if (!response.ok) {
+        if (response.status === 409 && falConversationId)
+          edit({ falConversationId: null });
         throw new Error(data.error || "Unable to send message.");
       }
 
@@ -225,9 +276,8 @@ export default function ChatPanel({
 
       edit({
         messages: [...messages, userMessage, assistantMessage],
-        briefState: messages.length
-          ? current.briefState
-          : { ...current.briefState, prompt: trimmedMessage },
+        briefState,
+        confirmed: current.confirmed && isBriefComplete(briefState),
         falConversationId:
           typeof data.conversationId === "string" && data.conversationId.trim()
             ? data.conversationId
@@ -263,7 +313,9 @@ export default function ChatPanel({
           <h2 className="text-[15px] font-semibold tracking-tight">
             Creative assistant
           </h2>
-          <p className="mt-0.5 text-[11px] text-muted">Product-aware AI</p>
+          <p className="mt-0.5 text-[11px] text-muted">
+            Campaign settings and edits
+          </p>
         </div>
       </div>
 
@@ -369,7 +421,11 @@ export default function ChatPanel({
           <ClarificationPanel
             pendingReferences={changedReferences || isLoading || preparing}
             prompt={messages[0].content}
-            selectedFile={selectedFile}
+            selectedFile={source}
+            sourceLabel={chosen ? "V" + (selectedIndex + 1) : "Original"}
+            sourceUrl={
+              chosen && generatedUrl ? generatedUrl : (previewUrl ?? "")
+            }
             messages={messages}
           />
         )}
@@ -407,7 +463,7 @@ export default function ChatPanel({
           if (event.key === "Tab") {
             const controls = Array.from(
               event.currentTarget.querySelectorAll<HTMLElement>(
-                "button:enabled,textarea:enabled",
+                "button:enabled:not(dialog *),textarea:enabled",
               ),
             );
             if (event.shiftKey && event.target === controls[0]) {
@@ -479,6 +535,10 @@ export default function ChatPanel({
           />
         )}
         {preparing && <small role="status">Preparing references…</small>}
+        <CampaignControls
+          busy={busy}
+          version={generatedMedia[selectedIndex]?.blob ? selectedIndex + 1 : 0}
+        />
         <textarea
           ref={editor}
           onPaste={(e) => {

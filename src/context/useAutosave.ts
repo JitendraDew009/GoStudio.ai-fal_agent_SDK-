@@ -32,7 +32,9 @@ export function useAutosave(
     } = current;
     const video = selectedFile.type.startsWith("video/");
     const brief =
-      video || !messages.length ? null : resolveBrief(briefState, messages);
+      video || (!messages.length && !briefState.platform)
+        ? null
+        : resolveBrief(briefState, messages);
     const generationPrompt = video
       ? messages
           .filter((m) => m.role === "user")
@@ -50,6 +52,7 @@ export function useAutosave(
         selectedFile.name.replace(/\.[^.]+$/, "") ||
         "Untitled project",
       productImage: selectedFile,
+      useOriginal: current.useOriginal,
       generatedMedia,
       selectedGenerationId: selectedMediaId,
       messages,

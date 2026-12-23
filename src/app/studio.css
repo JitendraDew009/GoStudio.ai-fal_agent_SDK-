@@ -538,7 +538,7 @@
     top: 5px;
     padding: 4px;
   }
-  .canvas-actions a {
+  .canvas-actions .export-trigger {
     font-size: 14px;
     padding-inline: 10px;
   }
@@ -664,7 +664,7 @@
   .canvas-actions {
     gap: 5px;
   }
-  .canvas-actions:has(button + button) button:first-child {
+  .canvas-actions:has(> button + button + button) > button:first-child {
     position: absolute;
     top: 100px;
     left: 50%;
@@ -674,12 +674,12 @@
   }
 }
 @media (max-width: 355px) {
-  .canvas-actions a {
+  .canvas-actions .export-trigger {
     font-size: 12px;
     gap: 0;
     padding-inline: 6px;
   }
-  .canvas-actions a svg {
+  .canvas-actions .export-trigger svg {
     display: none;
   }
   .view-tabs button {
@@ -735,11 +735,11 @@
   .canvas-actions {
     gap: 4px;
   }
-  .canvas-actions a {
+  .canvas-actions .export-trigger {
     font-size: 13px;
     padding-inline: 8px;
   }
-  .canvas-actions button {
+  .canvas-actions > button {
     padding: 7px;
   }
   .view-tabs button {
@@ -758,7 +758,7 @@
   .workspace:has(.image-editor) header {
     padding-left: 124px;
   }
-  .canvas-actions a {
+  .canvas-actions .export-trigger {
     white-space: nowrap;
   }
 }
@@ -896,3 +896,15 @@
   background: color-mix(in srgb, var(--primary) 12%, var(--surface));
   box-shadow: 0 0 0 2px var(--primary);
 }
+
+.assistant > form .campaign-bar button {
+ display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 9px;
+ border-radius:11px;border:1px solid var(--border);background:var(--background);color:var(--foreground);font-weight:500;
+}
+.assistant > form .campaign-bar button[aria-pressed=true],.assistant > form .campaign-bar > button:first-child{
+ border-color:color-mix(in srgb,var(--primary) 42%,transparent);background:color-mix(in srgb,var(--primary) 8%,transparent);color:var(--primary);
+}
+.assistant > form .campaign-bar dialog section button {min-height:60px;padding:7px;justify-content:flex-start;}
+.assistant > form .campaign-bar dialog h2 {font-size:20px;}
+
+.assistant > form .campaign-bar dialog button:hover {border-color:var(--primary)}
