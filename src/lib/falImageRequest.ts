@@ -9,7 +9,7 @@ import {
 import { formats, ratioFor, type Ratio } from "./campaign";
 export type ImageEditRequestInput = {
   prompt: string;
-  imageUrl: string;
+  imageUrl: string | null;
   referenceUrls?: string[];
   platform: Platform;
   ratio?: Ratio;
@@ -38,6 +38,25 @@ export function buildImageEditRequest(input: ImageEditRequestInput) {
     throw new Error("Unsupported platform.");
   }
 
+  const options = {
+    prompt,
+    num_images: 1,
+    aspect_ratio: ratioFor(input.platform, input.ratio),
+    resolution: "1K" as const,
+    output_format: "png" as const,
+    limit_generations: true,
+    enable_web_search: false,
+    thinking_level: "minimal" as const,
+  };
+  if (input.imageUrl === null) {
+    if (references.length || prompt.length < 3)
+      throw new Error("Text generation needs a description and no photos.");
+    return {
+      endpoint: "google/nano-banana-2.1" as const,
+      input: options as typeof options & { image_urls?: never },
+    };
+  }
+
   // Validate image URL
   const url = new URL(input.imageUrl);
 
@@ -56,7 +75,7 @@ export function buildImageEditRequest(input: ImageEditRequestInput) {
     endpoint,
 
     input: {
-      prompt,
+      ...options,
       image_urls: [
         url.href,
         ...references.map((value) => {
@@ -70,20 +89,6 @@ export function buildImageEditRequest(input: ImageEditRequestInput) {
           return reference.href;
         }),
       ],
-
-      num_images: 1,
-
-      aspect_ratio: ratioFor(input.platform, input.ratio),
-
-      resolution: "1K" as const,
-
-      output_format: "png" as const,
-
-      limit_generations: true,
-
-      enable_web_search: false,
-
-      thinking_level: "minimal" as const,
     },
   };
 }

@@ -13,7 +13,10 @@ import type { Platform } from "@/types/creative";
 
 type LiveGenerationButtonProps = {
   generationPrompt: string;
-  selectedFile: File;
+  selectedFile: File | null;
+  onCreated?: (
+    media: import("@/types/generation").GeneratedMedia,
+  ) => Promise<void>;
   references: File[];
   platform: Platform;
   ratio: import("@/lib/campaign").Ratio;
@@ -27,12 +30,12 @@ type PendingOperation = {
 
 // Create a stable identifier for this image and prompt
 async function createOperationStorageKey(
-  file: File,
+  file: File | null,
   prompt: string,
   platform: Platform,
   references: File[],
 ): Promise<string> {
-  const imageBuffer = await file.arrayBuffer();
+  const imageBuffer = file ? await file.arrayBuffer() : new ArrayBuffer(0);
 
   const imageHash = await crypto.subtle.digest("SHA-256", imageBuffer);
 
@@ -69,6 +72,7 @@ async function createOperationStorageKey(
 export default function LiveGenerationButton({
   generationPrompt,
   selectedFile,
+  onCreated,
   references,
   platform,
   ratio,
@@ -146,7 +150,9 @@ export default function LiveGenerationButton({
 
     const confirmed = window.confirm(
       "Generate one real AI advertisement? " +
-        "This uploads your source photo and attached references to fal and " +
+        (selectedFile
+          ? "This sends your photo, instructions and references to fal and "
+          : "This sends your description to fal and ") +
         "may consume credits.",
     );
 
@@ -212,7 +218,11 @@ export default function LiveGenerationButton({
 
       // Submit only if a request was not already received
       if (!requestId) {
-        setProgress("Uploading your product image...");
+        setProgress(
+          selectedFile
+            ? "Uploading your product image..."
+            : "Sending your description...",
+        );
 
         const response = await submitGenerationRequest({
           prompt: generationPrompt,
@@ -270,7 +280,14 @@ export default function LiveGenerationButton({
       // Prevent duplicate history entries
       const alreadyExists = generatedMedia.some((item) => item.id === media.id);
 
-      if (!alreadyExists) {
+      if (onCreated) {
+        await onCreated({
+          ...media,
+          platform,
+          ratio,
+          prompt: generationPrompt,
+        });
+      } else if (!alreadyExists) {
         const previewUrl = URL.createObjectURL(media.blob);
 
         completeGeneration(
@@ -337,7 +354,12 @@ export default function LiveGenerationButton({
     cancelGeneration();
   }
 
-  // Keep live controls development-only for now
+  if (!liveEnabled && approved && !selectedFile)
+    return (
+      <p role="status" className="rounded-xl bg-surface p-4 text-sm text-muted">
+        Live generation is off. Your description stays on this device.
+      </p>
+    );
   if (!liveEnabled || !approved) {
     return null;
   }
@@ -360,7 +382,9 @@ export default function LiveGenerationButton({
         <div className="flex justify-between gap-4">
           <span className="text-muted">Model</span>
 
-          <span className="font-medium">Nano Banana 2.1 Edit</span>
+          <span className="font-medium">
+            Nano Banana 2.1{selectedFile ? " Edit" : ""}
+          </span>
         </div>
 
         <div className="flex justify-between gap-4">
@@ -454,7 +478,9 @@ export default function LiveGenerationButton({
             ? "Retry or resume generation"
             : success
               ? "✦ Generate another advertisement"
-              : "✦ Generate AI Advertisement"}
+              : selectedFile
+                ? "Generate AI Advertisement"
+                : "Generate image"}
         </button>
       )}
     </div>

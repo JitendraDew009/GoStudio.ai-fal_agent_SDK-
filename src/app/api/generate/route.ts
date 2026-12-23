@@ -99,36 +99,45 @@ export async function POST(request: Request) {
     );
   }
 
-  // Validate media
-  if (!(media instanceof File) || media.size === 0) {
-    return Response.json(
-      { error: "A valid media file is required." },
-      { status: 400 },
-    );
-  }
+  const textOnly = formData.get("kind") === "text";
+  if (textOnly) {
+    if (media !== null || formData.has("reference") || prompt.trim().length < 3)
+      return Response.json(
+        { error: "Describe your image without attachments." },
+        { status: 400 },
+      );
+  } else {
+    if (!(media instanceof File) || media.size === 0) {
+      return Response.json(
+        { error: "A valid media file is required." },
+        { status: 400 },
+      );
+    }
 
-  if (media.size > MAX_FILE_SIZE) {
-    return Response.json(
-      { error: "File must be 4 MB or smaller." },
-      { status: 413 },
-    );
-  }
+    if (media.size > MAX_FILE_SIZE) {
+      return Response.json(
+        { error: "File must be 4 MB or smaller." },
+        { status: 413 },
+      );
+    }
 
-  const isImage = allowedImageTypes.includes(media.type);
+    const isImage = allowedImageTypes.includes(media.type);
 
-  if (!isImage) {
-    return Response.json(
-      { error: "Unsupported media format." },
-      { status: 415 },
-    );
-  }
+    if (!isImage) {
+      return Response.json(
+        { error: "Unsupported media format." },
+        { status: 415 },
+      );
+    }
 
-  if (isImage && !(await isValidImageContent(media))) {
-    return Response.json(
-      { error: "The uploaded image content is invalid." },
-      { status: 400 },
-    );
+    if (isImage && !(await isValidImageContent(media))) {
+      return Response.json(
+        { error: "The uploaded image content is invalid." },
+        { status: 400 },
+      );
+    }
   }
+  const files = media instanceof File ? [media] : [];
 
   const references = await readReferences(formData);
   if (!references)
@@ -157,11 +166,17 @@ export async function POST(request: Request) {
       { error: "Shorten the instructions to fit the 10,000 character limit." },
       { status: 400 },
     );
-  const plan = { prompt: prompt.trim(), platform, ratio, approved: true };
+  const plan = {
+    textOnly,
+    prompt: prompt.trim(),
+    platform,
+    ratio,
+    approved: true,
+  };
   if (mode === "mock") {
     const prepared = buildImageEditRequest({
       ...plan,
-      imageUrl: "https://fixture.invalid/product",
+      imageUrl: textOnly ? null : "https://fixture.invalid/product",
       referenceUrls: references.map((_, i) => "https://fixture.invalid/" + i),
     });
     return Response.json({
@@ -171,15 +186,19 @@ export async function POST(request: Request) {
       provider: "local",
       mock: true,
       message: "Validated locally. No AI request sent.",
-      media: {
-        name: media.name,
-        type: media.type,
-        size: media.size,
-        mediaType: "image",
-      },
+      media:
+        media instanceof File
+          ? {
+              name: media.name,
+              type: media.type,
+              size: media.size,
+              mediaType: "image",
+            }
+          : null,
+      endpoint: prepared.endpoint,
       requestPrepared: true,
       ratio: prepared.input.aspect_ratio,
-      referenceCount: prepared.input.image_urls.length - 1,
+      referenceCount: references.length,
       generatedMedia: [],
     });
   }
@@ -199,7 +218,7 @@ export async function POST(request: Request) {
   if (typeof operationId !== "string" || !isValidOperationId(operationId))
     return Response.json({ error: "Invalid operation." }, { status: 400 });
   const hash = createHash("sha256").update(JSON.stringify(plan));
-  for (const file of [media, ...references])
+  for (const file of [...files, ...references])
     hash
       .update(JSON.stringify([file.type, file.size]))
       .update(new Uint8Array(await file.arrayBuffer()));
@@ -229,7 +248,7 @@ export async function POST(request: Request) {
     let urls: string[];
     try {
       urls = await Promise.all(
-        [media, ...references].map(
+        [...files, ...references].map(
           async (file) => (await uploadProductImage(file, operationId)).url,
         ),
       );
@@ -243,7 +262,7 @@ export async function POST(request: Request) {
     withLedger((db) => db.submitting(lease));
     const { requestId } = await submitImageEdit({
       ...plan,
-      imageUrl: urls[0],
+      imageUrl: textOnly ? null : urls[0],
       referenceUrls: urls.slice(1),
     });
     withLedger((db) => db.accept(lease, requestId));

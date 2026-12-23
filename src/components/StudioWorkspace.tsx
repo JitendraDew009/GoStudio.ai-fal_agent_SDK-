@@ -8,6 +8,7 @@ import {
 } from "react";
 import { sampleProject } from "./studio/sample";
 
+import TextStart from "./studio/TextStart";
 import ProductUpload from "./ProductUpload";
 import StudioCanvas from "./StudioCanvas";
 import PhotoLibrary from "./studio/PhotoLibrary";
@@ -89,6 +90,7 @@ function Workspace({
     window.dispatchEvent(new Event("studio-sidebar"));
   }
 
+  const [textStart, setTextStart] = useState(false);
   const [library, setLibrary] = useState(false);
   async function openHistory() {
     await save();
@@ -126,6 +128,10 @@ function Workspace({
   );
   function handleNewProject() {
     if (!selectedFile) {
+      if (textStart) {
+        setTextStart(false);
+        return;
+      }
       if (library) {
         setLibrary(false);
         return;
@@ -280,54 +286,74 @@ function Workspace({
                 Create your next <span>product ad.</span>
               </h1>
               <h1 className="sm:hidden">Start a project</h1>
-              <p>Upload a product photo and describe your idea.</p>
-              <ProductUpload
-                selectedFile={selectedFile}
-                previewUrl={previewUrl}
-                error={error}
-                onFileChange={handleFileChange}
-                onFileSelect={handleProductSelection}
-                onUrlImport={handleProductSelection}
-                onRemove={() => void leaveEditor()}
-              />
-              <div className="lg:hidden">
-                <RecentProjects
-                  key={String(isHistoryOpen)}
-                  onOpen={openProject}
-                  onViewAll={() => void openHistory()}
-                />
-              </div>
-              <div className="preset-row">
-                {[
-                  "Premium studio",
-                  "Instagram campaign",
-                  "Minimal listing",
-                ].map((item, i) => (
+              <div className="mx-auto my-5 flex w-fit gap-1 rounded-2xl border border-border bg-sidebar p-1 text-sm font-semibold">
+                {["Upload photo", "Create from text"].map((label, i) => (
                   <button
-                    key={item}
-                    aria-pressed={preset === item}
-                    onClick={() => setPreset(preset === item ? "" : item)}
+                    key={label}
+                    aria-pressed={textStart === !!i}
+                    onClick={() => setTextStart(!!i)}
+                    className="flex items-center gap-2 rounded-xl px-3 py-3 aria-pressed:bg-primary aria-pressed:text-[#061614]"
                   >
-                    <Icon
-                      name={i === 0 ? "sparkles" : i === 1 ? "image" : "grid"}
-                    />
-                    {item}
+                    <Icon name={i ? "sparkles" : "image"} size={17} />
+                    {label}
                   </button>
                 ))}
               </div>
-              <div className="mt-6 flex flex-wrap justify-center gap-5">
-                <button
-                  onClick={async () => {
-                    try {
-                      openProject(await sampleProject());
-                    } catch {
-                      setError("Unable to load the sample photos.");
-                    }
-                  }}
-                >
-                  Explore sample project →
-                </button>
-              </div>
+              {textStart ? (
+                <TextStart />
+              ) : (
+                <>
+                  <ProductUpload
+                    selectedFile={selectedFile}
+                    previewUrl={previewUrl}
+                    error={error}
+                    onFileChange={handleFileChange}
+                    onFileSelect={handleProductSelection}
+                    onUrlImport={handleProductSelection}
+                    onRemove={() => void leaveEditor()}
+                  />
+                  <div className="lg:hidden">
+                    <RecentProjects
+                      key={String(isHistoryOpen)}
+                      onOpen={openProject}
+                      onViewAll={() => void openHistory()}
+                    />
+                  </div>
+                  <div className="preset-row">
+                    {[
+                      "Premium studio",
+                      "Instagram campaign",
+                      "Minimal listing",
+                    ].map((item, i) => (
+                      <button
+                        key={item}
+                        aria-pressed={preset === item}
+                        onClick={() => setPreset(preset === item ? "" : item)}
+                      >
+                        <Icon
+                          name={
+                            i === 0 ? "sparkles" : i === 1 ? "image" : "grid"
+                          }
+                        />
+                        {item}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-6 flex flex-wrap justify-center gap-5">
+                    <button
+                      onClick={async () => {
+                        try {
+                          openProject(await sampleProject());
+                        } catch {
+                          setError("Unable to load the sample photos.");
+                        }
+                      }}
+                    >
+                      Explore sample project →
+                    </button>
+                  </div>
+                </>
+              )}
             </section>
           </main>
         ) : (
@@ -392,9 +418,7 @@ function Workspace({
                 return;
               }
               if (!selectedFile && mode === "chat") {
-                document
-                  .querySelector<HTMLInputElement>('[accept^="image/jpeg"]')
-                  ?.click();
+                setTextStart(true);
                 return;
               }
               setMobileMode(mode);

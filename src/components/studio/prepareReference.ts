@@ -65,9 +65,16 @@ export async function addPhotos(
   const budgets = uploadBudgets(files.map((f) => f.size));
   for (const [index, file] of files.entries()) {
     const copy =
-      process.env.NEXT_PUBLIC_STUDIO_VERCEL === "1" &&
-      file.size > budgets[index]
-        ? await prepareReference(file, budgets[index])
+      file.size >
+      (process.env.NEXT_PUBLIC_STUDIO_VERCEL === "1"
+        ? budgets[index]
+        : 4_000_000)
+        ? await prepareReference(
+            file,
+            process.env.NEXT_PUBLIC_STUDIO_VERCEL === "1"
+              ? budgets[index]
+              : 4_000_000,
+          )
         : file;
     form.append(index ? "reference" : key, copy);
   }

@@ -37,11 +37,14 @@ export async function submitImageEdit(input: ImageEditRequestInput) {
 
   const request = buildImageEditRequest(input);
 
-  if (request.endpoint !== IMAGE_EDIT_ENDPOINT) {
+  if (
+    request.endpoint !== IMAGE_EDIT_ENDPOINT &&
+    request.endpoint !== "google/nano-banana-2.1"
+  ) {
     throw new Error("Unauthorized generation model.");
   }
 
-  const response = await fetch(`https://queue.fal.run/${IMAGE_EDIT_ENDPOINT}`, {
+  const response = await fetch(`https://queue.fal.run/${request.endpoint}`, {
     method: "POST",
 
     headers: {
@@ -67,12 +70,13 @@ export async function submitImageEdit(input: ImageEditRequestInput) {
 
   return {
     requestId: result.request_id as string,
-    endpoint: IMAGE_EDIT_ENDPOINT,
+    endpoint: request.endpoint,
     provider: "fal" as const,
   };
 }
 
-// Retrieve generation status
+// Both routes share the same queue namespace. Poll the base model.
+const QUEUE = "google/nano-banana-2.1";
 export async function getImageEditStatus(requestId: string) {
   const id = requestId.trim();
 
@@ -82,7 +86,7 @@ export async function getImageEditStatus(requestId: string) {
 
   const client = getFalClient();
 
-  return client.queue.status(IMAGE_EDIT_ENDPOINT, {
+  return client.queue.status(QUEUE, {
     requestId: id,
   });
 }
@@ -97,7 +101,7 @@ export async function getImageEditResult(requestId: string) {
 
   const client = getFalClient();
 
-  const result = await client.queue.result(IMAGE_EDIT_ENDPOINT, {
+  const result = await client.queue.result(QUEUE, {
     requestId: id,
   });
 

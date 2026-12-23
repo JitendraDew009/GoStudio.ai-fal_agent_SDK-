@@ -420,8 +420,7 @@ function CanvasContent({
       {/* Mock preview notice */}
       {hasGeneratedImage && isMock && (
         <p className="text-center text-xs text-muted">
-          Mock preview created locally using your original photo. AI generation
-          is disabled.
+          Local preview only. No AI credits used.
         </p>
       )}
 

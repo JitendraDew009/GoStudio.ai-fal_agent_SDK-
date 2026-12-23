@@ -43,6 +43,7 @@ export function extractRefinements(messages: ConversationMessage[]): string[] {
 export function buildGenerationPrompt(
   brief: CreativeBrief,
   refinements: string[] = [],
+  mode: "create" | "edit" = "edit",
 ): string {
   if (!brief.prompt.trim() || !brief.platform || !brief.style) {
     throw new Error("Creative brief is incomplete.");
@@ -53,7 +54,9 @@ export function buildGenerationPrompt(
     .filter((instruction) => instruction.length > 0);
 
   const instructions = [
-    "Create a professional product advertisement using the supplied product image.",
+    mode === "create"
+      ? "Create a new campaign image from the description. Do not invent product claims or extra text."
+      : "Edit the supplied image. Keep the subject, framing and all details unchanged except where the user asks for changes.",
 
     `Original user request: ${brief.prompt.trim()}`,
 
@@ -93,7 +96,7 @@ export function buildGenerationPrompt(
   );
 
   // Product preservation
-  if (brief.preserveProduct) {
+  if (mode === "edit" && brief.preserveProduct) {
     instructions.push(
       "Preserve the original product shape, packaging, colors, brand logo and label as faithfully as possible.",
     );

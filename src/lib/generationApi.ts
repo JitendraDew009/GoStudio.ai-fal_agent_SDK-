@@ -7,7 +7,7 @@ export type GenerationMode = "mock" | "live";
 // Generation request
 export type GenerationApiInput = {
   prompt: string;
-  media: File;
+  media: File | null;
   references?: File[];
   approved: boolean;
   platform?: Platform;
@@ -26,7 +26,7 @@ export type MockGenerationResponse = {
   mock: true;
   message: string;
 
-  media: {
+  media: null | {
     name: string;
     type: string;
     size: number;
@@ -92,19 +92,24 @@ export async function submitGenerationRequest(
     throw new Error("Generation prompt is too long.");
   }
 
-  // Validate media
-  if (!(input.media instanceof File) || input.media.size === 0) {
-    throw new Error("A valid media file is required.");
+  if (input.media === null) {
+    if (input.references?.length || prompt.length < 3)
+      throw Error("Describe the image without attachments.");
+  } else {
+    // Validate media
+    if (!(input.media instanceof File) || input.media.size === 0) {
+      throw new Error("A valid media file is required.");
+    }
+
+    // Vercel-compatible file limit
+    if (input.media.size > 12_000_000) {
+      throw new Error("Choose an image up to 12 MB.");
+    }
+
+    const isImage = imageTypes.includes(input.media.type);
+
+    if (!isImage) throw new Error("Unsupported image format.");
   }
-
-  // Vercel-compatible file limit
-  if (input.media.size > 4_000_000) {
-    throw new Error("File must be 4 MB or smaller.");
-  }
-
-  const isImage = imageTypes.includes(input.media.type);
-
-  if (!isImage) throw new Error("Unsupported image format.");
   // Require platform for live generation
   if (
     mode === "live" &&
@@ -120,7 +125,8 @@ export async function submitGenerationRequest(
   const formData = new FormData();
 
   formData.append("prompt", prompt);
-  await addPhotos(formData, "media", input.media, input.references ?? []);
+  if (input.media === null) formData.set("kind", "text");
+  else await addPhotos(formData, "media", input.media, input.references ?? []);
   formData.append("approved", "true");
   formData.append("mode", mode);
   if (input.ratio) formData.append("ratio", input.ratio);
@@ -219,10 +225,12 @@ export async function submitGenerationRequest(
     result.provider !== "local" ||
     result.mock !== true ||
     result.requestPrepared !== true ||
-    typeof result.media?.name !== "string" ||
-    typeof result.media?.type !== "string" ||
-    typeof result.media?.size !== "number" ||
-    !["image", "video"].includes(result.media?.mediaType)
+    (input.media === null
+      ? result.media !== null
+      : typeof result.media?.name !== "string" ||
+        typeof result.media?.type !== "string" ||
+        typeof result.media?.size !== "number" ||
+        !["image", "video"].includes(result.media?.mediaType))
   ) {
     throw new Error("Invalid mock generation response.");
   }
