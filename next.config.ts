@@ -8,6 +8,10 @@ if (process.env.NODE_ENV === "development") {
 }
 
 const nextConfig: NextConfig = {
+  ...(process.env.STUDIO_PACKAGE === "true"
+    ? { output: "standalone" as const }
+    : {}),
+  poweredByHeader: false,
   devIndicators: false,
   cacheComponents: true,
   partialPrefetching: true,

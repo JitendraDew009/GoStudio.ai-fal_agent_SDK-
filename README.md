@@ -1,17 +1,18 @@
 # Product Studio
 
-Product Studio is a conversational AI creative workspace for preparing and reviewing product advertisements. It supports image upload, URL import, local video preview, creative clarification, prompt refinement, mock previews, saved project history, and a guarded real fal image-generation integration.
+Product Studio is a conversational AI creative workspace for preparing and reviewing product advertisements. It supports image upload, URL import, creative clarification, prompt refinement, mock previews, saved project history, and a guarded real fal image-generation integration.
 
 ## Key features
 
 - JPG, PNG and WebP product upload plus image URL import
-- Local video upload and preview
+- Campaign size picker for Instagram, Facebook, Website and Marketplace
+- Original and version exports with fit or crop controls
 - Conversational mock creative assistant
 - Platform and visual-style clarification
 - Refinement-aware generation prompts
 - Explicit generation approval
 - Local mock advertisement preview
-- Development-only fal image-generation integration
+- Offline by default with optional controlled fal editing
 - Generated image history and before/after canvas
 - IndexedDB project persistence
 - Demo login, logout and HTTP-only session cookies
@@ -34,7 +35,7 @@ npm.cmd run dev
 
 Open `http://localhost:3000`.
 
-In local development, authentication can be bypassed only when demo credentials are not configured. Configure `.env.local` using `.env.example` for a full demo-login walkthrough.
+Use Node 22.23 or compatible newer Node with built-in SQLite. Demo credentials are required. Configure `.env.local` using `.env.example` for a full demo-login walkthrough.
 
 ## Environment variables
 
@@ -46,7 +47,7 @@ In local development, authentication can be bypassed only when demo credentials 
 - `DEMO_AUTH_PASSWORD`: demo password.
 - `DEMO_AUTH_SESSION_SECRET`: HMAC secret for the HTTP-only demo session.
 
-Live and status generation routes are disabled outside local development.
+See [release settings and measurements](docs/RELEASE.md) for the offline default and the additional hosted switches.
 
 ## Generation safety
 
@@ -64,7 +65,7 @@ Mock previews are created locally and are never presented as AI results.
 
 ## Security limitations
 
-The included demo authentication is suitable for an assignment demo, not enterprise identity management. Production operation locking and generation tracking are currently local-development mechanisms and must be replaced with durable server-side storage before hosted paid generation is enabled.
+The current shared demo login is for a limited pilot. Projects stay in this browser. The SQLite job ledger requires one server with a persistent local volume. Public paid access requires individual identities and per-user quotas.
 
 ## Verification
 
