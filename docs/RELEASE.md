@@ -1,5 +1,7 @@
 # Product Studio pilot release
 
+> Historical release measurements. The photo-only requirement below predates Create from text. See the [current handoff](HANDOFF.md) for current behavior and deployment status.
+
 The current release is a single-host, login-protected image editor. It defaults to offline operation. Earlier audit and submission notes are historical. Video is excluded, projects stay in IndexedDB, and new projects require a photo. Text-only generation, user registration, tenant isolation, billing and cloud sync remain separate work.
 
 ## What was measured

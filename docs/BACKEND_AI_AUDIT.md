@@ -1,5 +1,7 @@
 # Product Studio backend and AI audit
 
+> Historical audit. The current pilot includes SQLite job tracking and a separate text-only path. See the [current handoff](HANDOFF.md) before planning work.
+
 Reviewed application revision `7b200bb`. No runtime changes. Tests used the local production build on loopback with temporary demo credentials, mock chat, an empty provider key and both direct generation switches off. The browser allowed only local assets, login and chat. HTTP tests posted only mock validation requests to generation. No preview was rendered by the generator. Polling tests replaced fetch entirely and reused an existing WebP. No provider requests or external uploads were made.
 
 ## Observed behavior

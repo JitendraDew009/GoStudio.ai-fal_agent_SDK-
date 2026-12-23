@@ -1,5 +1,7 @@
 # Final Implementation Report
 
+> Historical take-home report. See the [current handoff](HANDOFF.md) for later work and remaining SaaS milestones.
+
 ## Completed locally
 
 - Conversational mock workspace with clarification preferences

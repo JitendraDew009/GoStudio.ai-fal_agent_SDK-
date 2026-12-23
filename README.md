@@ -1,5 +1,7 @@
 # Product Studio
 
+For the current local pilot, test results and remaining work, see the [project handoff](docs/HANDOFF.md) and [single-session prompts](docs/CHAT_PROMPTS.md).
+
 Product Studio is a conversational AI creative workspace for preparing and reviewing product advertisements. It supports image upload, URL import, creative clarification, prompt refinement, mock previews, saved project history, and a guarded real fal image-generation integration.
 
 ## Key features
