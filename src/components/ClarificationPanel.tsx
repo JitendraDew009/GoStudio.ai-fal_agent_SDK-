@@ -1,4 +1,5 @@
 "use client";
+import { addPhotos } from "@/components/studio/prepareReference";
 import { isPlatform, ratioFor } from "@/lib/campaign";
 import { finalPrompt } from "@/lib/references";
 import { usePreview } from "@/context/PreviewContext";
@@ -126,12 +127,11 @@ export default function ClarificationPanel({
 
       formData.append("action", "brief");
       formData.append("message", brief.prompt);
-      formData.append("image", selectedFile);
+      await addPhotos(formData, "image", selectedFile, references);
       formData.append("platform", brief.platform);
       formData.append("style", brief.style);
       formData.append("ratio", ratioFor(brief.platform, brief.ratio));
       for (const step of refinements) formData.append("refinement", step);
-      for (const file of references) formData.append("reference", file);
 
       formData.append("preserveProduct", String(brief.preserveProduct));
 

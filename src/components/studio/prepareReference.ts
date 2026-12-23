@@ -23,19 +23,52 @@ export async function prepareReference(
     if (!image.naturalWidth || !image.naturalHeight)
       throw new Error("Choose a valid image.");
     if (file.type !== "image/svg+xml" && file.size <= limit) return file;
-    const scale = 1280 / Math.max(image.naturalWidth, image.naturalHeight);
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/webp", 0.9),
+    const scale = Math.min(
+      1,
+      1280 / Math.max(image.naturalWidth, image.naturalHeight),
     );
-    if (!blob || blob.size > limit)
-      throw new Error("Choose a smaller reference.");
-    return new File([blob], file.name + ".webp", {
-      type: blob.type,
-    });
+    for (const factor of [1, 0.8, 0.6, 0.4, 0.25]) {
+      canvas.width = Math.max(
+        1,
+        Math.round(image.naturalWidth * scale * factor),
+      );
+      canvas.height = Math.max(
+        1,
+        Math.round(image.naturalHeight * scale * factor),
+      );
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/webp", 0.9),
+      );
+      if (blob && blob.size <= limit)
+        return new File([blob], file.name + ".webp", { type: blob.type });
+    }
+    throw new Error("Choose a smaller photo or fewer references.");
   } finally {
     URL.revokeObjectURL(url);
+  }
+}
+
+// Allow room for the multipart envelope and the complete brief on Vercel.
+export function uploadBudgets(sizes: number[], limit = 4000000) {
+  const total = sizes.reduce((a, b) => a + b, 0);
+  if (total <= limit) return sizes;
+  return sizes.map((size) => Math.floor((limit * size) / total));
+}
+export async function addPhotos(
+  form: FormData,
+  key: "image" | "media",
+  source: File,
+  references: File[],
+) {
+  const files = [source, ...references];
+  const budgets = uploadBudgets(files.map((f) => f.size));
+  for (const [index, file] of files.entries()) {
+    const copy =
+      process.env.NEXT_PUBLIC_STUDIO_VERCEL === "1" &&
+      file.size > budgets[index]
+        ? await prepareReference(file, budgets[index])
+        : file;
+    form.append(index ? "reference" : key, copy);
   }
 }

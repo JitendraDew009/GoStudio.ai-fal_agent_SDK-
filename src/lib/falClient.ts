@@ -8,7 +8,11 @@ export function getFalClient() {
 
   const apiKey = process.env.FAL_KEY;
 
-  if (process.env.STUDIO_OFFLINE !== "false" || !apiKey) {
+  if (
+    process.env.VERCEL === "1" ||
+    process.env.STUDIO_OFFLINE !== "false" ||
+    !apiKey
+  ) {
     throw new Error("FAL_KEY is missing from environment variables.");
   }
 

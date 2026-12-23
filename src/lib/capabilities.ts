@@ -1,7 +1,9 @@
 export function capabilities() {
   const dev = process.env.NODE_ENV === "development";
   const online =
-    process.env.STUDIO_OFFLINE === "false" && Boolean(process.env.FAL_KEY);
+    process.env.VERCEL !== "1" &&
+    process.env.STUDIO_OFFLINE === "false" &&
+    Boolean(process.env.FAL_KEY);
   const origin = process.env.STUDIO_ORIGIN;
   const limit = Number(process.env.STUDIO_DAILY_LIMIT ?? (dev ? 5 : 0));
   const hosted = Boolean(

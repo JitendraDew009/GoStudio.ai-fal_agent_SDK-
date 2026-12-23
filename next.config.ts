@@ -8,7 +8,8 @@ if (process.env.NODE_ENV === "development") {
 }
 
 const nextConfig: NextConfig = {
-  ...(process.env.STUDIO_PACKAGE === "true"
+  env: { NEXT_PUBLIC_STUDIO_VERCEL: process.env.VERCEL === "1" ? "1" : "0" },
+  ...(process.env.VERCEL !== "1" && process.env.STUDIO_PACKAGE === "true"
     ? { output: "standalone" as const }
     : {}),
   poweredByHeader: false,

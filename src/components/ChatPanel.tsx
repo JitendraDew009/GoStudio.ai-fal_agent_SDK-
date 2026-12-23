@@ -1,5 +1,6 @@
 "use client";
 
+import { addPhotos } from "@/components/studio/prepareReference";
 import {
   useImperativeHandle,
   type RefObject,
@@ -232,8 +233,8 @@ export default function ChatPanel({
       if (briefState.ratio) formData.append("ratio", briefState.ratio);
       if (briefState.style) formData.append("style", briefState.style);
       formData.append("message", trimmedMessage);
-      formData.append("image", source);
-      for (const file of references) formData.append("reference", file);
+      await addPhotos(formData, "image", source, references);
+
       // Identify follow-up messages
       const isFollowUp = messages.some((item) => item.role === "user");
 

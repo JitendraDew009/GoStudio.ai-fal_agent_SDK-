@@ -5,7 +5,6 @@ import {
 
 import { getGenerationSession } from "@/lib/generationSession";
 
-import { withLedger } from "@/lib/jobLedger";
 import { capabilities } from "@/lib/capabilities";
 import { requireDemoAuth } from "@/lib/demoAuth";
 
@@ -58,6 +57,7 @@ export async function GET(request: Request) {
   }
 
   // Verify request ownership
+  const { withLedger } = await import("@/lib/jobLedger");
   if (!withLedger((db) => db.owns(ownerId, requestId))) {
     return Response.json(
       { error: "Request access denied." },

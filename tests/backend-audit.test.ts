@@ -1,3 +1,5 @@
+import { uploadBudgets } from "../src/components/studio/prepareReference";
+import { capabilities } from "../src/lib/capabilities";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -169,4 +171,34 @@ test("polling stops on terminal failure and respects cancellation without resubm
     { name: "AbortError" },
   );
   assert.equal(calls, 1);
+});
+test("Vercel request copies leave space for metadata", () => {
+  const sizes = [4000000, 1500000, 1500000, 1500000];
+  const budget = uploadBudgets(sizes);
+  assert.ok(budget.reduce((a, b) => a + b, 0) <= 4000000);
+  assert.ok(budget.every((size, i) => size > 0 && size <= sizes[i]));
+  assert.deepEqual(uploadBudgets([1000000, 500000]), [1000000, 500000]);
+});
+test("Vercel cannot enable local SQLite-backed paid calls", () => {
+  const before = process.env;
+  try {
+    process.env = {
+      ...before,
+      VERCEL: "1",
+      STUDIO_OFFLINE: "false",
+      FAL_KEY: "fixture",
+      STUDIO_ALLOW_AGENT: "true",
+      FAL_AGENT_MODE: "live",
+      STUDIO_DAILY_LIMIT: "5",
+      STUDIO_ALLOW_HOSTED: "true",
+      STUDIO_DATA_DIR: "/tmp",
+      STUDIO_ORIGIN: "https://fixture.invalid",
+      FAL_GENERATION_ENABLED: "true",
+      FAL_DIRECT_EDIT_ENABLED: "true",
+    };
+    assert.equal(capabilities().liveGeneration, false);
+    assert.equal(capabilities().liveChat, false);
+  } finally {
+    process.env = before;
+  }
 });

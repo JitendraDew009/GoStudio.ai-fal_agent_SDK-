@@ -6,7 +6,7 @@ import { capabilities, trustedOrigin } from "@/lib/capabilities";
 import { isPlatform, ratioFor } from "@/lib/campaign";
 import { getGenerationSession } from "@/lib/generationSession";
 import { isValidOperationId } from "@/lib/generationGuard";
-import { withLedger } from "@/lib/jobLedger";
+
 import { finalPrompt } from "@/lib/references";
 import { uploadProductImage } from "@/lib/falStorage";
 
@@ -189,6 +189,7 @@ export async function POST(request: Request) {
       { error: "Live generation unavailable." },
       { status: 403 },
     );
+  const { withLedger } = await import("@/lib/jobLedger");
   const owner = await getGenerationSession();
   if (!owner)
     return Response.json(

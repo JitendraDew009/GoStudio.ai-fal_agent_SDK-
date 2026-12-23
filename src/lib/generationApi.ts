@@ -1,3 +1,4 @@
+import { addPhotos } from "@/components/studio/prepareReference";
 import type { Platform } from "@/types/creative";
 
 // Supported execution modes
@@ -119,11 +120,10 @@ export async function submitGenerationRequest(
   const formData = new FormData();
 
   formData.append("prompt", prompt);
-  formData.append("media", input.media);
+  await addPhotos(formData, "media", input.media, input.references ?? []);
   formData.append("approved", "true");
   formData.append("mode", mode);
   if (input.ratio) formData.append("ratio", input.ratio);
-  for (const file of input.references ?? []) formData.append("reference", file);
 
   // form data
   if (input.operationId) {

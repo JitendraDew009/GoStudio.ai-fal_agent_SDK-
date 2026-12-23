@@ -18,6 +18,7 @@ export function validateImageExecutionPermission(approved: boolean): void {
   }
 
   if (
+    process.env.VERCEL === "1" ||
     process.env.STUDIO_OFFLINE !== "false" ||
     process.env.FAL_GENERATION_ENABLED !== "true" ||
     process.env.FAL_DIRECT_EDIT_ENABLED !== "true"
