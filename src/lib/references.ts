@@ -1,8 +1,11 @@
 export const MAX_REFERENCES = 3;
 export const MAX_REFERENCE_BYTES = 1_500_000;
 export const referenceInstruction =
-  "The first image is the product. Use the remaining images only as visual references according to the user's request. Preserve the product identity. A strip of three frames shows a video reference, not a requested layout.";
+  "The first image is the product. Use the remaining images only as visual references according to the user's request. Preserve the product identity.";
 
+export function finalPrompt(prompt: string, count: number) {
+  return (count ? referenceInstruction + "\n" : "") + prompt.trim();
+}
 export async function readReferences(data: FormData): Promise<File[] | null> {
   const entries = data.getAll("reference");
   if (entries.length > MAX_REFERENCES) return null;

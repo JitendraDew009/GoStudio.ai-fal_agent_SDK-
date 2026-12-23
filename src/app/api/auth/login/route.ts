@@ -1,3 +1,4 @@
+import { getOrCreateGenerationSession } from "@/lib/generationSession";
 import { cookies } from "next/headers";
 
 import {
@@ -12,15 +13,13 @@ const failures = new Map<string, { count: number; resetAt: number }>();
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
-  const loginId =
-    typeof body?.loginId === "string" ? body.loginId.trim() : "";
-  const password =
-    typeof body?.password === "string" ? body.password : "";
+  const loginId = typeof body?.loginId === "string" ? body.loginId.trim() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
 
   if (!loginId || !password) {
     return Response.json(
       { error: "Login ID and password are required." },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -31,19 +30,21 @@ export async function POST(request: Request) {
   ) {
     return Response.json(
       { error: "Authentication is not configured." },
-      { status: 503 }
+      { status: 503 },
     );
   }
 
-  const ip = process.env.NODE_ENV === "production"
-    ? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown"
-    : null;
+  const ip =
+    process.env.NODE_ENV === "production"
+      ? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+        "unknown"
+      : null;
   const now = Date.now();
   const failure = ip ? failures.get(ip) : undefined;
   if (failure && failure.resetAt > now && failure.count >= 5) {
     return Response.json(
       { error: "Too many failed sign-ins. Please try again later." },
-      { status: 429 }
+      { status: 429 },
     );
   }
 
@@ -54,11 +55,12 @@ export async function POST(request: Request) {
     }
     return Response.json(
       { error: "Invalid login ID or password." },
-      { status: 401 }
+      { status: 401 },
     );
   }
 
   if (ip) failures.delete(ip);
+  await getOrCreateGenerationSession();
   const cookieStore = await cookies();
 
   cookieStore.set(AUTH_COOKIE, createAuthCookieValue(), {

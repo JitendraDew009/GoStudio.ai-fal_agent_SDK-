@@ -1,5 +1,10 @@
+import { capabilities, trustedOrigin } from "@/lib/capabilities";
+import { getGenerationSession } from "@/lib/generationSession";
+import { createHmac } from "node:crypto";
+import { platforms, ratioFor } from "@/lib/campaign";
+import { finalPrompt } from "@/lib/references";
 import { readReferences, referenceInstruction } from "@/lib/references";
-import type { CreativeBrief, Platform, VisualStyle } from "@/types/creative";
+import type { CreativeBrief, VisualStyle } from "@/types/creative";
 
 import { isBriefComplete } from "@/lib/clarification";
 import { buildGenerationPrompt } from "@/lib/promptBuilder";
@@ -8,25 +13,16 @@ import { createFalConversation } from "@/lib/falConversation";
 import { uploadProductImage } from "@/lib/falStorage";
 import { requireDemoAuth } from "@/lib/demoAuth";
 
-const platforms: Platform[] = ["Instagram", "Website", "Marketplace"];
-
 const styles: VisualStyle[] = ["Premium", "Minimal", "Lifestyle"];
 
 const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
 const maxSize = 4_000_000;
 
-async function isValidImageContent(
-  image: File
-): Promise<boolean> {
-  const bytes = new Uint8Array(
-    await image.slice(0, 12).arrayBuffer()
-  );
+async function isValidImageContent(image: File): Promise<boolean> {
+  const bytes = new Uint8Array(await image.slice(0, 12).arrayBuffer());
 
-  const jpeg =
-    bytes[0] === 0xff &&
-    bytes[1] === 0xd8 &&
-    bytes[2] === 0xff;
+  const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 
   const png =
     bytes[0] === 0x89 &&
@@ -42,14 +38,18 @@ async function isValidImageContent(
     String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
     String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
 
-  return jpeg || png || webp;
+  return (
+    (jpeg && image.type === "image/jpeg") ||
+    (png && image.type === "image/png") ||
+    (webp && image.type === "image/webp")
+  );
 }
 
 export async function POST(request: Request) {
   if (!(await requireDemoAuth())) {
     return Response.json(
       { error: "Authentication required." },
-      { status: 401 }
+      { status: 401 },
     );
   }
   let formData: FormData;
@@ -79,6 +79,11 @@ export async function POST(request: Request) {
   }
 
   const trimmedMessage = message.trim();
+  if (trimmedMessage.length > 10000)
+    return Response.json(
+      { error: "Shorten the message to 10,000 characters." },
+      { status: 400 },
+    );
 
   // Validate product image
   if (!(image instanceof File) || image.size === 0) {
@@ -112,8 +117,12 @@ export async function POST(request: Request) {
   }
 
   // Image metadata
-  const references=await readReferences(formData);
-  if(!references) return Response.json({error:"Invalid visual references."},{status:400});
+  const references = await readReferences(formData);
+  if (!references)
+    return Response.json(
+      { error: "Invalid visual references." },
+      { status: 400 },
+    );
 
   const imageInfo = {
     name: image.name,
@@ -123,52 +132,54 @@ export async function POST(request: Request) {
 
   // Handle chat requests
   if (action === "chat") {
-    const isLiveMode = process.env.FAL_AGENT_MODE === "live";
+    const isLiveMode = capabilities().liveChat;
 
     // Mock mode
     if (!isLiveMode) {
       const isFollowUp = formData.get("isFollowUp") === "true";
-      const lowerMessage = trimmedMessage.toLowerCase();
 
-      let assistantMessage: string;
-
-      if (
-        lowerMessage.includes("instagram") ||
-        lowerMessage.includes("website") ||
-        lowerMessage.includes("marketplace")
-      ) {
-        assistantMessage =
-          "Your target platform is noted. " +
-          "Choose a Premium, Minimal or Lifestyle visual style before confirming the brief.";
-      } else if (
-        lowerMessage.includes("premium") ||
-        lowerMessage.includes("minimal") ||
-        lowerMessage.includes("lifestyle")
-      ) {
-        assistantMessage =
-          "Your visual style is noted. " +
-          "Confirm your creative brief, then review the instructions before approval.";
-      } else if (isFollowUp) {
-        assistantMessage =
-          `I've added your refinement: "${trimmedMessage}"\n\n` +
-          "Review the updated creative instructions before approving your next preview.";
-      } else {
-        assistantMessage =
-          `I've received ${image.name}. ` +
-          "Let's choose your target platform and visual style to prepare your advertisement.";
-      }
-
+      const platform = formData.get("platform");
+      const style = formData.get("style");
+      const ratio = formData.get("ratio");
+      const chosen = platforms.find((p) => p === platform);
+      const look = styles.find((p) => p === style);
+      const assistantMessage =
+        chosen && look
+          ? "Review your " +
+            look +
+            " edit for " +
+            chosen +
+            " (" +
+            ratioFor(chosen, typeof ratio === "string" ? ratio : null) +
+            "). " +
+            (isFollowUp
+              ? "Your latest instructions are included."
+              : "Confirm the brief when you’re ready.")
+          : chosen
+            ? "Choose a Premium, Minimal or Lifestyle style for " + chosen + "."
+            : "Choose a platform and campaign size to prepare your edit.";
       return Response.json({
         role: "assistant",
-        message: assistantMessage + (references.length ? " Mock mode received " + references.length + (references.length === 1 ? " reference." : " references.") + " Visual analysis is off." : ""),
+        message:
+          assistantMessage +
+          (references.length
+            ? " Mock mode received " +
+              references.length +
+              (references.length === 1 ? " reference." : " references.") +
+              " Visual analysis is off."
+            : ""),
         image: imageInfo,
-        references: references.map(({name,type,size})=>({name,type,size})),
+        references: references.map(({ name, type, size }) => ({
+          name,
+          type,
+          size,
+        })),
         provider: "mock",
         mock: true,
       });
     }
     // Development-only live access
-    if (process.env.NODE_ENV !== "development") {
+    if (!trustedOrigin(request)) {
       return Response.json(
         {
           error: "Live Agent access is unavailable.",
@@ -184,7 +195,7 @@ export async function POST(request: Request) {
       existingConversationId !== null &&
       (typeof existingConversationId !== "string" ||
         !existingConversationId.trim() ||
-        existingConversationId.length > 128)
+        existingConversationId.length > 256)
     ) {
       return Response.json(
         { error: "Invalid conversation ID" },
@@ -192,31 +203,48 @@ export async function POST(request: Request) {
       );
     }
 
-    let conversationId: string | undefined;
+    const owner = await getGenerationSession();
+    if (!owner)
+      return Response.json(
+        { error: "Sign in again to continue." },
+        { status: 401 },
+      );
+    const sign = (id: string) =>
+      createHmac("sha256", process.env.DEMO_AUTH_SESSION_SECRET!)
+        .update(JSON.stringify([owner, id]))
+        .digest("base64url");
+    const [remoteId, signature] = existingConversationId?.split("~") ?? [];
+    if (existingConversationId && (!remoteId || signature !== sign(remoteId)))
+      return Response.json(
+        { error: "Session changed. Start a new conversation." },
+        { status: 409 },
+      );
 
     try {
       // Initialize fal Agent
       const agent = getFalAgent();
 
       // Create or reuse conversation
-      const conversation = existingConversationId
-        ? await agent.conversations.retrieve(existingConversationId.trim())
+      const conversation = remoteId
+        ? await agent.conversations.retrieve(remoteId)
         : await createFalConversation(trimmedMessage);
 
-      conversationId = conversation.id;
+      const conversationId = conversation.id + "~" + sign(conversation.id);
 
       // Upload product image
       const uploadedImage = await uploadProductImage(image, conversation.id);
 
-      const visualInputs=await Promise.all(references.map(async file=>({
-        type:"input_image" as const,
-        image_url:(await uploadProductImage(file,conversation.id)).url
-      })));
+      const visualInputs = await Promise.all(
+        references.map(async (file) => ({
+          type: "input_image" as const,
+          image_url: (await uploadProductImage(file, conversation.id)).url,
+        })),
+      );
       // Prepare creative instructions
       const instructions = [
         "You are a creative advertising assistant.",
         "Analyze the supplied product image.",
-        ...(references.length?[referenceInstruction]:[]),
+        ...(references.length ? [referenceInstruction] : []),
         "Identify visible product characteristics.",
         "Suggest a suitable advertising direction.",
         "Preserve the original product identity.",
@@ -259,7 +287,7 @@ export async function POST(request: Request) {
         return Response.json(
           {
             error: "The creative assistant could not respond.",
-            conversationId: conversation.id,
+            conversationId,
             responseId: response.id,
           },
           { status: 502 },
@@ -267,22 +295,14 @@ export async function POST(request: Request) {
       }
 
       // Handle pending questions and approvals
-      if (response.pending_inputs?.length) {
-        return Response.json({
-          role: "assistant",
-          message:
-            response.output_text?.trim() ||
-            "The assistant needs additional input.",
-          conversationId: conversation.id,
-          responseId: response.id,
-          status: "waiting_for_input",
-          pendingInputs: response.pending_inputs,
-          image: imageInfo,
-          provider: "fal",
-          mock: false,
-        });
-      }
-
+      if (response.pending_inputs?.length)
+        return Response.json(
+          {
+            error:
+              "The agent requested additional input or approval. No approval was sent. Rephrase the request or use the local brief.",
+          },
+          { status: 409 },
+        );
       // Extract assistant response
       const assistantText = response.output_text?.trim();
 
@@ -290,7 +310,7 @@ export async function POST(request: Request) {
         return Response.json(
           {
             error: "The assistant returned no text.",
-            conversationId: conversation.id,
+            conversationId,
             responseId: response.id,
           },
           { status: 502 },
@@ -301,7 +321,7 @@ export async function POST(request: Request) {
       return Response.json({
         role: "assistant",
         message: assistantText,
-        conversationId: conversation.id,
+        conversationId,
         responseId: response.id,
         status: response.status,
         image: imageInfo,
@@ -312,7 +332,6 @@ export async function POST(request: Request) {
       return Response.json(
         {
           error: "Unable to process the request. Please try again.",
-          conversationId,
         },
         { status: 502 },
       );
@@ -349,7 +368,14 @@ export async function POST(request: Request) {
   }
 
   // Create creative brief
+  const ratio = formData.get("ratio");
+  if (
+    ratio !== null &&
+    (typeof ratio !== "string" || ratioFor(validPlatform, ratio) !== ratio)
+  )
+    return Response.json({ error: "Unsupported ratio." }, { status: 400 });
   const brief: CreativeBrief = {
+    ratio: ratioFor(validPlatform, typeof ratio === "string" ? ratio : null),
     prompt: trimmedMessage,
     platform: validPlatform,
     style: validStyle,
@@ -364,7 +390,15 @@ export async function POST(request: Request) {
   }
 
   // Build final generation prompt
-  const generationPrompt = buildGenerationPrompt(brief);
+  const steps = formData.getAll("refinement");
+  if (!steps.every((v): v is string => typeof v === "string"))
+    return Response.json({ error: "Invalid refinements." }, { status: 400 });
+  const generationPrompt = buildGenerationPrompt(brief, steps);
+  if (finalPrompt(generationPrompt, references.length).length > 10000)
+    return Response.json(
+      { error: "The combined brief is too long. Shorten your instructions." },
+      { status: 400 },
+    );
 
   // Return prepared creative instructions
   return Response.json({

@@ -1,4 +1,4 @@
-import { MAX_REFERENCES, referenceInstruction } from "./references";
+import { MAX_REFERENCES, finalPrompt } from "./references";
 import type { Platform } from "@/types/creative";
 
 import {
@@ -6,18 +6,13 @@ import {
   validateImageEditModel,
 } from "./falModelPolicy";
 
-// Supported aspect ratios
-const aspectRatios = {
-  Instagram: "4:5",
-  Website: "16:9",
-  Marketplace: "1:1",
-} as const satisfies Record<Platform, string>;
-
+import { formats, ratioFor, type Ratio } from "./campaign";
 export type ImageEditRequestInput = {
   prompt: string;
   imageUrl: string;
   referenceUrls?: string[];
   platform: Platform;
+  ratio?: Ratio;
   approved: boolean;
 };
 
@@ -30,13 +25,16 @@ export function buildImageEditRequest(input: ImageEditRequestInput) {
   const references = input.referenceUrls ?? [];
   if (references.length > MAX_REFERENCES)
     throw new Error("Too many references.");
-  const prompt = input.prompt.trim();
+  const prompt = finalPrompt(input.prompt, references.length);
 
-  if (!prompt || prompt.length > 10000) {
+  if (!input.prompt.trim() || prompt.length > 10000) {
     throw new Error("Invalid generation prompt.");
   }
 
-  if (!Object.hasOwn(aspectRatios, input.platform)) {
+  if (
+    !Object.hasOwn(formats, input.platform) ||
+    (input.ratio && ratioFor(input.platform, input.ratio) !== input.ratio)
+  ) {
     throw new Error("Unsupported platform.");
   }
 
@@ -58,7 +56,7 @@ export function buildImageEditRequest(input: ImageEditRequestInput) {
     endpoint,
 
     input: {
-      prompt: references.length ? referenceInstruction + "\n" + prompt : prompt,
+      prompt,
       image_urls: [
         url.href,
         ...references.map((value) => {
@@ -75,7 +73,7 @@ export function buildImageEditRequest(input: ImageEditRequestInput) {
 
       num_images: 1,
 
-      aspect_ratio: aspectRatios[input.platform],
+      aspect_ratio: ratioFor(input.platform, input.ratio),
 
       resolution: "1K" as const,
 

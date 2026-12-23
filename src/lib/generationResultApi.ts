@@ -1,5 +1,6 @@
 import type { GeneratedMedia } from "@/types/generation";
 
+export class TerminalJobError extends Error {}
 export type GenerationResult = {
   requestId: string;
   status: "queued" | "generating" | "completed";
@@ -10,7 +11,7 @@ export type GenerationResult = {
 // Retrieve an existing generation
 export async function fetchGenerationResult(
   requestId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<GenerationResult> {
   const id = requestId.trim();
 
@@ -24,15 +25,17 @@ export async function fetchGenerationResult(
       method: "GET",
       cache: "no-store",
       signal,
-    }
+    },
   );
 
   const result = await response.json().catch(() => null);
 
-  if (!response.ok || !result?.success) {
-    throw new Error(
-      result?.error ?? "Unable to retrieve generation."
+  if (response.status === 410)
+    throw new TerminalJobError(
+      result?.error ?? "The job ended. Start a new edit.",
     );
+  if (!response.ok || !result?.success) {
+    throw new Error(result?.error ?? "Unable to retrieve generation.");
   }
 
   if (result.requestId !== id) {
@@ -40,10 +43,7 @@ export async function fetchGenerationResult(
   }
 
   // Handle pending generation
-  if (
-    result.status === "queued" ||
-    result.status === "generating"
-  ) {
+  if (result.status === "queued" || result.status === "generating") {
     return {
       requestId: id,
       status: result.status,
@@ -63,10 +63,7 @@ export async function fetchGenerationResult(
 
   const image = result.generatedMedia?.[0];
 
-  if (
-    image?.type !== "image" ||
-    typeof image.url !== "string"
-  ) {
+  if (image?.type !== "image" || typeof image.url !== "string") {
     throw new Error("Generated image is missing.");
   }
 
@@ -95,9 +92,7 @@ export async function fetchGenerationResult(
 
   if (
     blob.size === 0 ||
-    !["image/png", "image/jpeg", "image/webp"].includes(
-      blob.type
-    )
+    !["image/png", "image/jpeg", "image/webp"].includes(blob.type)
   ) {
     throw new Error("Invalid generated image file.");
   }
@@ -108,7 +103,7 @@ export async function fetchGenerationResult(
     provider: "fal",
     blob,
     mimeType: blob.type,
-    fileName: `product-studio-${id}.png`,
+    fileName: "product-studio-" + id + "." + blob.type.split("/")[1],
     createdAt: new Date().toISOString(),
   };
 

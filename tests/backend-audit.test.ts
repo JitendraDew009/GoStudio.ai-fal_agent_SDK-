@@ -3,12 +3,19 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { pollImageGeneration } from "../src/lib/imageGenerationPolling";
 import { buildImageEditRequest } from "../src/lib/falImageRequest";
+import { JobLedger } from "../src/lib/generationTracker";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { resolveBrief } from "../src/lib/resolveBrief";
+import { initialCreativeBrief } from "../src/types/creative";
 import {
-  getGenerationProvider,
-  registerGeneration,
-  getTrackedGenerationCountForOwner,
-} from "../src/lib/generationTracker";
-
+  formats,
+  dimensions,
+  platforms,
+  type Ratio,
+  changePlatform,
+} from "../src/lib/campaign";
 test("edit plans derive the crop from the approved platform offline", () => {
   for (const [platform, ratio] of [
     ["Instagram", "4:5"],
@@ -27,17 +34,90 @@ test("edit plans derive the crop from the approved platform offline", () => {
   }
 });
 
-test("tracking separates owners and excludes mock jobs from the paid count", () => {
-  const owner = crypto.randomUUID();
-  const id = crypto.randomUUID();
-  registerGeneration(crypto.randomUUID(), owner, "mock");
-  assert.equal(getTrackedGenerationCountForOwner(owner), 0);
-  registerGeneration(id, owner, "fal");
-  assert.equal(getGenerationProvider(id, owner), "fal");
-  assert.equal(getGenerationProvider(id, "other"), null);
-  assert.equal(getTrackedGenerationCountForOwner(owner), 1);
+test("parallel clients, restart, terminal jobs and budget", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "product-studio-test-"));
+  const file = join(dir, "jobs.db");
+  const a = new JobLedger(file),
+    b = new JobLedger(file);
+  t.after(() => {
+    b.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const first = a.reserve("a", "1", "edit", 2);
+  assert.ok(first.lease);
+  assert.ok(b.reserve("a", "2", "another", 2).error);
+  assert.ok(b.reserve("b", "1", "edit", 2).error);
+  a.submitting(first.lease);
+  assert.ok(b.reserve("a", "1", "edit", 2).error);
+  a.accept(first.lease, "request");
+  a.close();
+  const restored = new JobLedger(file);
+  try {
+    assert.equal(restored.reserve("a", "1", "edit", 2).requestId, "request");
+    assert.ok(restored.reserve("a", "1", "changed", 2).error);
+    assert.equal(restored.owns("b", "request"), false);
+    restored.finish("a", "request", "completed");
+    assert.equal(restored.owns("a", "request"), true);
+    const next = b.reserve("a", "2", "another", 2);
+    assert.ok(next.lease);
+    b.submitting(next.lease);
+    b.accept(next.lease, "r2");
+    b.finish("a", "r2", "failed");
+    assert.ok(restored.reserve("a", "3", "new", 2).error);
+  } finally {
+    restored.close();
+  }
 });
-
+test("only pre-submit failures can release a reservation", () => {
+  const db = new JobLedger(":memory:");
+  try {
+    const attempt = db.reserve("x", "a", "p", 2, 0);
+    assert.ok(attempt.lease);
+    db.abandon(attempt.lease);
+    const retry = db.reserve("x", "a", "p", 2, 1);
+    assert.ok(retry.lease);
+    const renewed = db.reserve("x", "a", "p", 2, 310000);
+    assert.ok(renewed.lease);
+    assert.throws(() => db.submitting(retry.lease!));
+    db.submitting(renewed.lease);
+    db.abandon(renewed.lease);
+    assert.ok(db.reserve("x", "a", "p", 2, 999999).error);
+  } finally {
+    db.close();
+  }
+});
+test("campaign sizes agree with provider payloads and export dimensions", () => {
+  for (const platform of platforms)
+    for (const ratio of Object.keys(formats[platform]) as Ratio[]) {
+      const [w, h] = dimensions[ratio];
+      const [x, y] = ratio.split(":").map(Number);
+      assert.equal(w * y, h * x);
+      const plan = buildImageEditRequest({
+        platform,
+        ratio,
+        prompt: "example",
+        approved: true,
+        imageUrl: "https://fixture.invalid/photo",
+      });
+      assert.equal(plan.input.aspect_ratio, ratio);
+    }
+});
+test("latest instructions win and a subsequent manual selection persists", () => {
+  const messages = ["Instagram premium", "Switch to Minimal for Website"].map(
+    (content, i) => ({
+      content,
+      id: String(i),
+      role: "user" as const,
+      createdAt: "",
+    }),
+  );
+  const brief = resolveBrief(initialCreativeBrief, messages);
+  assert.equal(brief.platform, "Website");
+  assert.equal(brief.style, "Minimal");
+  assert.equal(brief.ratio, "16:9");
+  const picked = changePlatform(brief, "Facebook", "9:16");
+  assert.deepEqual(resolveBrief(picked, messages), picked);
+});
 test("polling follows one request through queue, processing and an existing local fixture", async (t) => {
   const fixture = readFileSync("public/photos/coffee.webp");
   const statuses = ["queued", "generating", "completed"];

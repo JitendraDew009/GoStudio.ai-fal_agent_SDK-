@@ -6,6 +6,8 @@ export type MediaProvider = "mock" | "fal";
 
 // Generated media information
 export type GeneratedMedia = {
+  platform?: import("./creative").Platform;
+  ratio?: import("../lib/campaign").Ratio;
   id: string;
 
   // Remote media URL, when available

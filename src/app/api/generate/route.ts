@@ -1,64 +1,25 @@
 import { readReferences } from "@/lib/references";
-import { buildFalGenerationRequest } from "@/lib/falRequestBuilder";
-
-import {
-  submitImageEdit,
-  validateImageExecutionPermission,
-} from "@/lib/falImageExecution";
-
-import {
-  reserveGeneration,
-  isValidOperationId,
-} from "@/lib/generationGuard";
-
-import {
-  getOrCreateGenerationSession,
-} from "@/lib/generationSession";
-
-import {
-  registerGeneration,
-} from "@/lib/generationTracker";
-
+import { createHash } from "node:crypto";
+import { buildImageEditRequest } from "@/lib/falImageRequest";
+import { submitImageEdit } from "@/lib/falImageExecution";
+import { capabilities, trustedOrigin } from "@/lib/capabilities";
+import { isPlatform, ratioFor } from "@/lib/campaign";
+import { getGenerationSession } from "@/lib/generationSession";
+import { isValidOperationId } from "@/lib/generationGuard";
+import { withLedger } from "@/lib/jobLedger";
+import { finalPrompt } from "@/lib/references";
 import { uploadProductImage } from "@/lib/falStorage";
 
-import type { Platform } from "@/types/creative";
 import { requireDemoAuth } from "@/lib/demoAuth";
-
-import {
-  getTrackedGenerationCountForOwner,
-} from "@/lib/generationTracker";
-
-const allowedImageTypes = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-];
-
-const allowedVideoTypes = [
-  "video/mp4",
-  "video/webm",
-];
-
-const platforms: Platform[] = [
-  "Instagram",
-  "Website",
-  "Marketplace",
-];
+const allowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
 
 const MAX_FILE_SIZE = 4_000_000;
 const MAX_PROMPT_LENGTH = 10000;
 
-async function isValidImageContent(
-  media: File
-): Promise<boolean> {
-  const bytes = new Uint8Array(
-    await media.slice(0, 12).arrayBuffer()
-  );
+async function isValidImageContent(media: File): Promise<boolean> {
+  const bytes = new Uint8Array(await media.slice(0, 12).arrayBuffer());
 
-  const jpeg =
-    bytes[0] === 0xff &&
-    bytes[1] === 0xd8 &&
-    bytes[2] === 0xff;
+  const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 
   const png =
     bytes[0] === 0x89 &&
@@ -74,14 +35,18 @@ async function isValidImageContent(
     String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
     String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
 
-  return jpeg || png || webp;
+  return (
+    (jpeg && media.type === "image/jpeg") ||
+    (png && media.type === "image/png") ||
+    (webp && media.type === "image/webp")
+  );
 }
 
 export async function POST(request: Request) {
   if (!(await requireDemoAuth())) {
     return Response.json(
       { error: "Authentication required." },
-      { status: 401 }
+      { status: 401 },
     );
   }
   let formData: FormData;
@@ -91,7 +56,7 @@ export async function POST(request: Request) {
   } catch {
     return Response.json(
       { error: "Unable to read form data." },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -107,7 +72,7 @@ export async function POST(request: Request) {
   if (mode !== "mock" && mode !== "live") {
     return Response.json(
       { error: "Invalid generation mode." },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -115,25 +80,22 @@ export async function POST(request: Request) {
   if (approved !== "true") {
     return Response.json(
       { error: "Generation approval is required." },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
   // Validate prompt
-  if (
-    typeof prompt !== "string" ||
-    !prompt.trim()
-  ) {
+  if (typeof prompt !== "string" || !prompt.trim()) {
     return Response.json(
       { error: "Generation prompt is required." },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
   if (prompt.trim().length > MAX_PROMPT_LENGTH) {
     return Response.json(
       { error: "Generation prompt is too long." },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -141,260 +103,157 @@ export async function POST(request: Request) {
   if (!(media instanceof File) || media.size === 0) {
     return Response.json(
       { error: "A valid media file is required." },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
   if (media.size > MAX_FILE_SIZE) {
     return Response.json(
       { error: "File must be 4 MB or smaller." },
-      { status: 413 }
+      { status: 413 },
     );
   }
 
-  const isImage = allowedImageTypes.includes(
-    media.type
-  );
+  const isImage = allowedImageTypes.includes(media.type);
 
-  const isVideo = allowedVideoTypes.includes(
-    media.type
-  );
-
-  if (!isImage && !isVideo) {
+  if (!isImage) {
     return Response.json(
       { error: "Unsupported media format." },
-      { status: 415 }
+      { status: 415 },
     );
   }
 
   if (isImage && !(await isValidImageContent(media))) {
     return Response.json(
       { error: "The uploaded image content is invalid." },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
-  const references=await readReferences(formData);
-  if(!references) return Response.json({error:"Invalid visual references."},{status:400});
+  const references = await readReferences(formData);
+  if (!references)
+    return Response.json(
+      { error: "Invalid visual references." },
+      { status: 400 },
+    );
 
-  const mediaType = isImage ? "image" : "video";
-
-  // Mock generation
+  const rawRatio = formData.get("ratio");
+  if (
+    !isPlatform(platform) ||
+    (rawRatio !== null &&
+      (typeof rawRatio !== "string" ||
+        rawRatio !== ratioFor(platform, rawRatio)))
+  )
+    return Response.json(
+      { error: "Choose a valid campaign format." },
+      { status: 400 },
+    );
+  const ratio = ratioFor(
+    platform,
+    typeof rawRatio === "string" ? rawRatio : null,
+  );
+  if (finalPrompt(prompt, references.length).length > MAX_PROMPT_LENGTH)
+    return Response.json(
+      { error: "Shorten the instructions to fit the 10,000 character limit." },
+      { status: 400 },
+    );
+  const plan = { prompt: prompt.trim(), platform, ratio, approved: true };
   if (mode === "mock") {
-    try {
-      const requestId = crypto.randomUUID();
-      const ownerId =
-        await getOrCreateGenerationSession();
-
-      if (process.env.NODE_ENV === "development") {
-        registerGeneration(requestId, ownerId);
-      }
-      const preparedRequest = buildFalGenerationRequest({
-        conversationId: `mock-${requestId}`,
-        prompt: prompt.trim(),
-        mediaUrl: "https://example.com/mock-media",
-        mediaType,
-        mimeType: media.type,
-      });
-
-      return Response.json({
+    const prepared = buildImageEditRequest({
+      ...plan,
+      imageUrl: "https://fixture.invalid/product",
+      referenceUrls: references.map((_, i) => "https://fixture.invalid/" + i),
+    });
+    return Response.json({
+      success: true,
+      requestId: crypto.randomUUID(),
+      status: "ready",
+      provider: "local",
+      mock: true,
+      message: "Validated locally. No AI request sent.",
+      media: {
+        name: media.name,
+        type: media.type,
+        size: media.size,
+        mediaType: "image",
+      },
+      requestPrepared: true,
+      ratio: prepared.input.aspect_ratio,
+      referenceCount: prepared.input.image_urls.length - 1,
+      generatedMedia: [],
+    });
+  }
+  const config = capabilities();
+  if (!config.liveGeneration || !trustedOrigin(request))
+    return Response.json(
+      { error: "Live generation unavailable." },
+      { status: 403 },
+    );
+  const owner = await getGenerationSession();
+  if (!owner)
+    return Response.json(
+      { error: "Please sign in again to start an edit." },
+      { status: 401 },
+    );
+  if (typeof operationId !== "string" || !isValidOperationId(operationId))
+    return Response.json({ error: "Invalid operation." }, { status: 400 });
+  const hash = createHash("sha256").update(JSON.stringify(plan));
+  for (const file of [media, ...references])
+    hash
+      .update(JSON.stringify([file.type, file.size]))
+      .update(new Uint8Array(await file.arrayBuffer()));
+  const fingerprint = hash.digest("hex");
+  const queued = (requestId: string) =>
+    Response.json(
+      {
         success: true,
         requestId,
-        status: "ready",
-        provider: "local",
-        mock: true,
-
-        message:
-          "Generation request validated successfully. No AI media has been generated.",
-
-        media: {
-          name: media.name,
-          type: media.type,
-          size: media.size,
-          mediaType,
-        },
-
-        requestPrepared: Boolean(preparedRequest),
-
-        generatedMedia: [],
-      });
-    } catch {
-      return Response.json(
-        {
-          error: "Unable to prepare generation request.",
-        },
-        { status: 500 }
-      );
-    }
-  }
-
-  // Block hosted live generation until authentication
-  // and usage controls are implemented
-  if (process.env.NODE_ENV !== "development") {
-    return Response.json(
-      {
-        error: "Live generation is unavailable.",
-      },
-      { status: 403 }
-    );
-  }
-
-  // Restrict development requests to the local app
-  const origin = request.headers.get("origin");
-
-  if (
-    origin !== "http://localhost:3000" &&
-    origin !== "http://127.0.0.1:3000"
-  ) {
-    return Response.json(
-      { error: "Unauthorized request origin." },
-      { status: 403 }
-    );
-  }
-
-  // Candidate key supports image generation only
-  if (!isImage) {
-    return Response.json(
-      {
-        error: "Live video generation is unavailable.",
-      },
-      { status: 400 }
-    );
-  }
-
-  // Validate creative platform
-  const selectedPlatform = platforms.find(
-    (item) => item === platform
-  );
-
-  if (!selectedPlatform) {
-    return Response.json(
-      { error: "Invalid target platform." },
-      { status: 400 }
-    );
-  }
-
-  // Check permissions before uploading any media
-  try {
-    validateImageExecutionPermission(true);
-  } catch {
-    return Response.json(
-      {
-        error: "Live image generation is disabled.",
-      },
-      { status: 403 }
-    );
-  }
-  // Associate generation with browser session
-      const ownerId =
-        await getOrCreateGenerationSession();
-
-  if (getTrackedGenerationCountForOwner(ownerId) >= 1) {
-    return Response.json(
-      {
-        error:
-          "A paid generation is already active or recently tracked. Wait before starting another.",
-        code: "ACTIVE_GENERATION",
-      },
-      { status: 429 }
-    );
-  }
-  // Validate live generation operation ID
-if (
-  typeof operationId !== "string" ||
-  !isValidOperationId(operationId)
-) {
-  return Response.json(
-    {
-      error: "A valid generation operation ID is required.",
-    },
-    { status: 400 }
-  );
-}
-
-// Prevent duplicate paid submissions
-try {
-  const reserved = await reserveGeneration(
-    operationId
-  );
-
-  if (!reserved) {
-    return Response.json(
-      {
-        error:
-          "This generation request has already been submitted.",
-        code: "DUPLICATE_GENERATION",
-      },
-      { status: 409 }
-    );
-  }
-} catch {
-  return Response.json(
-    {
-      error:
-        "Unable to verify generation request safety.",
-    },
-    { status: 503 }
-  );
-}
-
-  // Upload original product image
-  let uploadedImage;
-  let referenceUrls:string[];
-
-  try {
-    referenceUrls=await Promise.all(references.map(async file=>(await uploadProductImage(file,crypto.randomUUID())).url));
-    uploadedImage = await uploadProductImage(
-      media,
-      crypto.randomUUID()
-    );
-  } catch {
-    return Response.json(
-      {
-        error: "Unable to upload product image.",
-      },
-      { status: 502 }
-    );
-  }
-
-  // Submit image generation
-  try {
-    const generation = await submitImageEdit({
-      prompt: prompt.trim(),
-      imageUrl: uploadedImage.url,
-      referenceUrls,
-      platform: selectedPlatform,
-      approved: true,
-    });
-
-    registerGeneration(
-        generation.requestId,
-        ownerId,
-        "fal"
-      );
-
-    return Response.json(
-      {
-        success: true,
-        requestId: generation.requestId,
         status: "queued",
         provider: "fal",
         mock: false,
-
-        message:
-          "Your advertisement request has been submitted.",
-
+        message: "Tracking your edit.",
         generatedMedia: [],
       },
-      { status: 202 }
+      { status: 202 },
     );
+  try {
+    const reservation = withLedger((db) =>
+      db.reserve(owner, operationId, fingerprint, config.limit),
+    );
+    if (reservation.error)
+      return Response.json({ error: reservation.error }, { status: 409 });
+    if (reservation.requestId) return queued(reservation.requestId);
+    const lease = reservation.lease;
+    if (!lease) throw Error("No lease");
+    let urls: string[];
+    try {
+      urls = await Promise.all(
+        [media, ...references].map(
+          async (file) => (await uploadProductImage(file, operationId)).url,
+        ),
+      );
+    } catch {
+      withLedger((db) => db.abandon(lease));
+      return Response.json(
+        { error: "Upload failed before submission. You can retry." },
+        { status: 502 },
+      );
+    }
+    withLedger((db) => db.submitting(lease));
+    const { requestId } = await submitImageEdit({
+      ...plan,
+      imageUrl: urls[0],
+      referenceUrls: urls.slice(1),
+    });
+    withLedger((db) => db.accept(lease, requestId));
+    return queued(requestId);
   } catch {
     return Response.json(
       {
         error:
-          "Generation submission could not be confirmed. Check existing requests before retrying.",
+          "Submission could not be confirmed. Check the job before starting another.",
       },
-      { status: 502 }
+      { status: 503 },
     );
   }
 }

@@ -1,17 +1,13 @@
 import { cookies } from "next/headers";
 
-import {
-  createGenerationOwner,
-} from "./generationTracker";
-
 const SESSION_COOKIE = "product-studio-session";
 
-const SESSION_DURATION = 60 * 60;
+const SESSION_DURATION = 60 * 60 * 24 * 7;
 
 // Validate session identifier
 function isValidSessionId(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    value
+    value,
   );
 }
 
@@ -19,17 +15,13 @@ function isValidSessionId(value: string): boolean {
 export async function getOrCreateGenerationSession(): Promise<string> {
   const cookieStore = await cookies();
 
-  const existingSession =
-    cookieStore.get(SESSION_COOKIE)?.value;
+  const existingSession = cookieStore.get(SESSION_COOKIE)?.value;
 
-  if (
-    existingSession &&
-    isValidSessionId(existingSession)
-  ) {
+  if (existingSession && isValidSessionId(existingSession)) {
     return existingSession;
   }
 
-  const ownerId = createGenerationOwner();
+  const ownerId = crypto.randomUUID();
 
   cookieStore.set(SESSION_COOKIE, ownerId, {
     httpOnly: true,
@@ -43,13 +35,10 @@ export async function getOrCreateGenerationSession(): Promise<string> {
 }
 
 // Retrieve existing session without creating one
-export async function getGenerationSession(): Promise<
-  string | null
-> {
+export async function getGenerationSession(): Promise<string | null> {
   const cookieStore = await cookies();
 
-  const ownerId =
-    cookieStore.get(SESSION_COOKIE)?.value;
+  const ownerId = cookieStore.get(SESSION_COOKIE)?.value;
 
   if (!ownerId || !isValidSessionId(ownerId)) {
     return null;

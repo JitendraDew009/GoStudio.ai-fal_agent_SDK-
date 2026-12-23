@@ -10,38 +10,27 @@ import type { getFalAgent } from "./falClient";
 // Infer installed SDK types
 type FalAgent = ReturnType<typeof getFalAgent>;
 
-type FalAgentRequest = Parameters<
-  FalAgent["responses"]["create"]
->[0];
+type FalAgentRequest = Parameters<FalAgent["responses"]["create"]>[0];
 
 type GenerationOverrides = NonNullable<
-  NonNullable<
-    FalAgentRequest["fal"]
-  >["generation_settings_overrides"]
+  NonNullable<FalAgentRequest["fal"]>["generation_settings_overrides"]
 >;
 
-type GenerationGroups = NonNullable<
-  GenerationOverrides["groups"]
->;
+type GenerationGroups = NonNullable<GenerationOverrides["groups"]>;
 
-type GenerationGroup = NonNullable<
-  GenerationGroups[keyof GenerationGroups]
->;
+type GenerationGroup = NonNullable<GenerationGroups[keyof GenerationGroups]>;
 
 // Platform-specific aspect ratios
 const aspectRatios: Record<Platform, string> = {
   Instagram: "4:5",
+  Facebook: "1:1",
   Website: "16:9",
   Marketplace: "1:1",
 };
 
 // Build model-specific image editing fields
-export function buildImageEditSettings(
-  platform: Platform
-): GenerationGroup {
-  const model = validateImageEditModel(
-    DEFAULT_IMAGE_EDIT_MODEL
-  );
+export function buildImageEditSettings(platform: Platform): GenerationGroup {
+  const model = validateImageEditModel(DEFAULT_IMAGE_EDIT_MODEL);
 
   if (!Object.hasOwn(aspectRatios, platform)) {
     throw new Error("Unsupported platform.");
@@ -49,9 +38,7 @@ export function buildImageEditSettings(
 
   // These settings are specific to Nano Banana Edit
   if (model !== "google/nano-banana-2.1/edit") {
-    throw new Error(
-      "Image settings are unavailable for this model."
-    );
+    throw new Error("Image settings are unavailable for this model.");
   }
 
   return {

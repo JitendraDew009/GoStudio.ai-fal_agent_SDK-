@@ -3,13 +3,10 @@ import {
   getImageEditResult,
 } from "@/lib/falImageExecution";
 
-import {
-  getGenerationSession,
-} from "@/lib/generationSession";
+import { getGenerationSession } from "@/lib/generationSession";
 
-import {
-  getGenerationProvider,
-} from "@/lib/generationTracker";
+import { withLedger } from "@/lib/jobLedger";
+import { capabilities } from "@/lib/capabilities";
 import { requireDemoAuth } from "@/lib/demoAuth";
 
 type FalImageResult = {
@@ -29,28 +26,24 @@ export async function GET(request: Request) {
   if (!(await requireDemoAuth())) {
     return Response.json(
       { error: "Authentication required." },
-      { status: 401, headers }
+      { status: 401, headers },
     );
   }
-  // Production access remains disabled until
-  // persistent authentication is implemented
-  if (process.env.NODE_ENV !== "development") {
+  if (!capabilities().liveGeneration) {
     return Response.json(
       { error: "Status access is unavailable." },
-      { status: 403, headers }
+      { status: 403, headers },
     );
   }
 
   const url = new URL(request.url);
 
-  const requestId = url.searchParams
-    .get("requestId")
-    ?.trim();
+  const requestId = url.searchParams.get("requestId")?.trim();
 
   if (!requestId || requestId.length > 200) {
     return Response.json(
       { error: "Invalid request ID." },
-      { status: 400, headers }
+      { status: 400, headers },
     );
   }
 
@@ -60,44 +53,21 @@ export async function GET(request: Request) {
   if (!ownerId) {
     return Response.json(
       { error: "Session required." },
-      { status: 403, headers }
+      { status: 403, headers },
     );
   }
 
   // Verify request ownership
-  const provider = getGenerationProvider(
-    requestId,
-    ownerId
-  );
-
-  if (!provider) {
+  if (!withLedger((db) => db.owns(ownerId, requestId))) {
     return Response.json(
       { error: "Request access denied." },
-      { status: 403, headers }
-    );
-  }
-
-  // Mock requests never call fal
-  if (provider === "mock") {
-    return Response.json(
-      {
-        success: true,
-        requestId,
-        status: "ready",
-        provider: "local",
-        mock: true,
-        message: "Mock request validated successfully.",
-        generatedMedia: [],
-      },
-      { headers }
+      { status: 403, headers },
     );
   }
 
   try {
     // Retrieve existing fal request
-    const status = await getImageEditStatus(
-      requestId
-    );
+    const status = await getImageEditStatus(requestId);
     const statusName = String(status.status);
 
     if (statusName === "IN_QUEUE") {
@@ -110,7 +80,7 @@ export async function GET(request: Request) {
           mock: false,
           message: "Your advertisement is in the queue.",
         },
-        { headers }
+        { headers },
       );
     }
 
@@ -124,14 +94,13 @@ export async function GET(request: Request) {
           mock: false,
           message: "Creating your advertisement...",
         },
-        { headers }
+        { headers },
       );
     }
 
     if (statusName === "COMPLETED") {
-      const result = (
-        await getImageEditResult(requestId)
-      ) as FalImageResult;
+      withLedger((db) => db.finish(ownerId, requestId, "completed"));
+      const result = (await getImageEditResult(requestId)) as FalImageResult;
 
       const image = result.images?.[0];
 
@@ -140,7 +109,7 @@ export async function GET(request: Request) {
           {
             error: "Generated image is unavailable.",
           },
-          { status: 502, headers }
+          { status: 502, headers },
         );
       }
 
@@ -156,7 +125,7 @@ export async function GET(request: Request) {
           {
             error: "Invalid generated image URL.",
           },
-          { status: 502, headers }
+          { status: 502, headers },
         );
       }
 
@@ -176,37 +145,34 @@ export async function GET(request: Request) {
               type: "image",
               provider: "fal",
               url: image.url,
-              mimeType:
-                image.content_type ?? "image/png",
+              mimeType: image.content_type ?? "image/png",
               width: image.width ?? null,
               height: image.height ?? null,
             },
           ],
         },
-        { headers }
+        { headers },
       );
     }
 
-    if (
-      statusName === "FAILED" ||
-      statusName === "CANCELLED"
-    ) {
+    if (statusName === "FAILED" || statusName === "CANCELLED") {
+      withLedger((db) => db.finish(ownerId, requestId, "failed"));
       return Response.json(
         { error: "Generation request ended before completion." },
-        { status: 410, headers }
+        { status: 410, headers },
       );
     }
 
     return Response.json(
       { error: "Generation request status is unavailable." },
-      { status: 502, headers }
+      { status: 502, headers },
     );
   } catch {
     return Response.json(
       {
         error: "Unable to retrieve generation status.",
       },
-      { status: 502, headers }
+      { status: 502, headers },
     );
   }
 }

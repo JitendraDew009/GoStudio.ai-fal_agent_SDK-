@@ -7,9 +7,10 @@ export type GenerationMode = "mock" | "live";
 export type GenerationApiInput = {
   prompt: string;
   media: File;
-  references?:File[];
+  references?: File[];
   approved: boolean;
   platform?: Platform;
+  ratio?: import("./campaign").Ratio;
   mode?: GenerationMode;
   operationId?: string;
   signal?: AbortSignal;
@@ -54,26 +55,17 @@ export type GenerationApiResponse =
 // Supported platforms
 const supportedPlatforms: Platform[] = [
   "Instagram",
+  "Facebook",
   "Website",
   "Marketplace",
 ];
 
 // Supported image formats
-const imageTypes = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-];
-
-// Supported local video formats
-const videoTypes = [
-  "video/mp4",
-  "video/webm",
-];
+const imageTypes = ["image/jpeg", "image/png", "image/webp"];
 
 // Submit generation request
 export async function submitGenerationRequest(
-  input: GenerationApiInput
+  input: GenerationApiInput,
 ): Promise<GenerationApiResponse> {
   const prompt = input.prompt.trim();
 
@@ -82,9 +74,7 @@ export async function submitGenerationRequest(
 
   // Validate user approval
   if (input.approved !== true) {
-    throw new Error(
-      "Please approve generation before continuing."
-    );
+    throw new Error("Please approve generation before continuing.");
   }
 
   // Validate execution mode
@@ -94,74 +84,37 @@ export async function submitGenerationRequest(
 
   // Validate prompt
   if (!prompt) {
-    throw new Error(
-      "Generation prompt is required."
-    );
+    throw new Error("Generation prompt is required.");
   }
 
   if (prompt.length > 10000) {
-    throw new Error(
-      "Generation prompt is too long."
-    );
+    throw new Error("Generation prompt is too long.");
   }
 
   // Validate media
-  if (
-    !(input.media instanceof File) ||
-    input.media.size === 0
-  ) {
-    throw new Error(
-      "A valid media file is required."
-    );
+  if (!(input.media instanceof File) || input.media.size === 0) {
+    throw new Error("A valid media file is required.");
   }
 
   // Vercel-compatible file limit
   if (input.media.size > 4_000_000) {
-    throw new Error(
-      "File must be 4 MB or smaller."
-    );
+    throw new Error("File must be 4 MB or smaller.");
   }
 
-  const isImage = imageTypes.includes(
-    input.media.type
-  );
+  const isImage = imageTypes.includes(input.media.type);
 
-  const isVideo = videoTypes.includes(
-    input.media.type
-  );
-
-  if (!isImage && !isVideo) {
-    throw new Error("Unsupported media format.");
-  }
-
-  // Company-provided key supports image models only
-  if (mode === "live" && !isImage) {
-    throw new Error(
-      "Live generation currently supports images only."
-    );
-  }
-
+  if (!isImage) throw new Error("Unsupported image format.");
   // Require platform for live generation
   if (
     mode === "live" &&
-    (
-      !input.platform ||
-      !supportedPlatforms.includes(input.platform)
-    )
+    (!input.platform || !supportedPlatforms.includes(input.platform))
   ) {
-    throw new Error(
-      "Please select a valid target platform."
-    );
+    throw new Error("Please select a valid target platform.");
   }
   // Require an operation ID for live generation
-    if (
-    mode === "live" &&
-    !input.operationId?.trim()
-    ) {
-    throw new Error(
-        "Generation operation ID is required."
-    );
-    }
+  if (mode === "live" && !input.operationId?.trim()) {
+    throw new Error("Generation operation ID is required.");
+  }
   // Prepare multipart request
   const formData = new FormData();
 
@@ -169,15 +122,13 @@ export async function submitGenerationRequest(
   formData.append("media", input.media);
   formData.append("approved", "true");
   formData.append("mode", mode);
-  for(const file of input.references??[])formData.append("reference",file);
- 
- // form data
+  if (input.ratio) formData.append("ratio", input.ratio);
+  for (const file of input.references ?? []) formData.append("reference", file);
+
+  // form data
   if (input.operationId) {
-  formData.append(
-    "operationId",
-    input.operationId
-  );
-    }   
+    formData.append("operationId", input.operationId);
+  }
 
   if (input.platform) {
     formData.append("platform", input.platform);
@@ -199,38 +150,32 @@ export async function submitGenerationRequest(
 
     if (mode === "live") {
       throw new Error(
-        "Submission could not be confirmed. Check existing requests before trying again."
+        "Submission could not be confirmed. Check existing requests before trying again.",
       );
     }
 
-    throw new Error(
-      "Unable to connect to the server. Please try again."
-    );
+    throw new Error("Unable to connect to the server. Please try again.");
   }
   // Handle duplicate generation
-    if (response.status === 409) {
+  if (response.status === 409) {
     throw new Error(
-        "This request was already submitted. Check your generation history before trying again."
+      "This request was already submitted. Check your generation history before trying again.",
     );
-    }
+  }
 
   // Handle oversized uploads
   if (response.status === 413) {
-    throw new Error(
-      "File must be 4 MB or smaller."
-    );
+    throw new Error("File must be 4 MB or smaller.");
   }
 
   // Parse response
-  const result = await response.json().catch(
-    () => null
-  );
+  const result = await response.json().catch(() => null);
 
   if (!response.ok) {
     throw new Error(
       typeof result?.error === "string"
         ? result.error
-        : "Generation request failed."
+        : "Generation request failed.",
     );
   }
 
@@ -243,9 +188,7 @@ export async function submitGenerationRequest(
     !Array.isArray(result.generatedMedia) ||
     result.generatedMedia.length !== 0
   ) {
-    throw new Error(
-      "Invalid generation response received."
-    );
+    throw new Error("Invalid generation response received.");
   }
 
   // Validate live response
@@ -256,9 +199,7 @@ export async function submitGenerationRequest(
       result.provider !== "fal" ||
       result.mock !== false
     ) {
-      throw new Error(
-        "Unexpected live generation response."
-      );
+      throw new Error("Unexpected live generation response.");
     }
 
     return {
@@ -281,13 +222,9 @@ export async function submitGenerationRequest(
     typeof result.media?.name !== "string" ||
     typeof result.media?.type !== "string" ||
     typeof result.media?.size !== "number" ||
-    !["image", "video"].includes(
-      result.media?.mediaType
-    )
+    !["image", "video"].includes(result.media?.mediaType)
   ) {
-    throw new Error(
-      "Invalid mock generation response."
-    );
+    throw new Error("Invalid mock generation response.");
   }
 
   return {

@@ -3,17 +3,13 @@ import { createFalClient } from "@fal-ai/client";
 // Create a server-side fal client
 export function getFalClient() {
   if (typeof window !== "undefined") {
-    throw new Error(
-      "Fal client must only be used on the server."
-    );
+    throw new Error("Fal client must only be used on the server.");
   }
 
   const apiKey = process.env.FAL_KEY;
 
-  if (!apiKey) {
-    throw new Error(
-      "FAL_KEY is missing from environment variables."
-    );
+  if (process.env.STUDIO_OFFLINE !== "false" || !apiKey) {
+    throw new Error("FAL_KEY is missing from environment variables.");
   }
 
   return createFalClient({

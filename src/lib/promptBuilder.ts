@@ -1,17 +1,13 @@
-import type {
-  CreativeBrief,
-  Platform,
-  VisualStyle,
-} from "../types/creative";
+import { ratioFor, campaignName } from "./campaign";
+import type { CreativeBrief, Platform, VisualStyle } from "../types/creative";
 
-import type {
-  ConversationMessage,
-} from "../types/conversation";
+import type { ConversationMessage } from "../types/conversation";
 
 // Platform-specific creative guidance
 const platformInstructions: Record<Platform, string> = {
+  Facebook: "Create a clear Facebook campaign image with a strong focal point.",
   Instagram:
-    "Create a visually engaging composition suitable for an Instagram feed with a clear focal point.",
+    "Create a visually engaging composition suitable for an Instagram feed or story with a clear focal point.",
 
   Website:
     "Create a polished website hero image with balanced composition and space for marketing content.",
@@ -33,9 +29,7 @@ const styleInstructions: Record<VisualStyle, string> = {
 };
 
 // Extract follow-up instructions from conversation
-export function extractRefinements(
-  messages: ConversationMessage[]
-): string[] {
+export function extractRefinements(messages: ConversationMessage[]): string[] {
   const userMessages = messages
     .filter((message) => message.role === "user")
     .map((message) => message.content.trim())
@@ -48,13 +42,9 @@ export function extractRefinements(
 // Build generation instructions
 export function buildGenerationPrompt(
   brief: CreativeBrief,
-  refinements: string[] = []
+  refinements: string[] = [],
 ): string {
-  if (
-    !brief.prompt.trim() ||
-    !brief.platform ||
-    !brief.style
-  ) {
+  if (!brief.prompt.trim() || !brief.platform || !brief.style) {
     throw new Error("Creative brief is incomplete.");
   }
 
@@ -71,6 +61,8 @@ export function buildGenerationPrompt(
 
     `Visual style: ${brief.style}`,
 
+    "Output placement: " +
+      campaignName(brief.platform, ratioFor(brief.platform, brief.ratio)),
     platformInstructions[brief.platform],
 
     styleInstructions[brief.style],
@@ -78,41 +70,36 @@ export function buildGenerationPrompt(
 
   // Include conversation refinements
   if (validRefinements.length > 0) {
-    instructions.push(
-      "Additional user instructions in chronological order:"
-    );
+    instructions.push("Additional user instructions in chronological order:");
 
     const refinementList = validRefinements
-      .map(
-        (instruction, index) =>
-          `${index + 1}. ${instruction}`
-      )
+      .map((instruction, index) => `${index + 1}. ${instruction}`)
       .join("\n");
 
     instructions.push(refinementList);
 
     instructions.push(
-      "Apply the latest refinements while retaining compatible earlier instructions."
+      "Apply the latest refinements while retaining compatible earlier instructions.",
     );
 
     instructions.push(
-      "If two refinements conflict, prioritize the most recent one."
+      "If two refinements conflict, prioritize the most recent one.",
     );
   }
 
   // Preserve selected creative preferences
   instructions.push(
-    "Prioritize the selected platform and visual style when other instructions conflict with them."
+    "Prioritize the selected platform and visual style when other instructions conflict with them.",
   );
 
   // Product preservation
   if (brief.preserveProduct) {
     instructions.push(
-      "Preserve the original product shape, packaging, colors, brand logo and label as faithfully as possible."
+      "Preserve the original product shape, packaging, colors, brand logo and label as faithfully as possible.",
     );
 
     instructions.push(
-      "Do not replace the product or invent branding, labels or product claims."
+      "Do not replace the product or invent branding, labels or product claims.",
     );
   }
 
@@ -121,7 +108,7 @@ export function buildGenerationPrompt(
     "Avoid distracting elements and unnecessary text.",
     "Keep the product clearly visible.",
     "Maintain a clear visual hierarchy.",
-    "Use realistic lighting and consistent shadows."
+    "Use realistic lighting and consistent shadows.",
   );
 
   return instructions.join("\n\n");
