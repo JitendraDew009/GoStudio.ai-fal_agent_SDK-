@@ -59,17 +59,11 @@ function Workspace({
   setPreset: (p: string) => void;
 }) {
   const {
-    autosave: { save, projectId, label },
+    autosave: { save, projectId, label, title: projectTitle },
   } = usePreview();
 
-  const {
-    activeProject,
-    selectedFile,
-    previewUrl,
-    selectProduct,
-    openProject,
-    clearProject,
-  } = useProject();
+  const { selectedFile, previewUrl, selectProduct, openProject, clearProject } =
+    useProject();
 
   const newProjectDialog = useRef<HTMLDialogElement>(null);
   const dragRef = useRef<File | null>(null);
@@ -183,17 +177,12 @@ function Workspace({
     setError("");
   }
 
-  const projectTitle =
-    activeProject?.title ??
-    (selectedFile
-      ? selectedFile.name.replace(/\.[^.]+$/, "")
-      : "Untitled project");
-
   function renderHistory() {
     return (
       <dialog
         ref={historyDialogRef}
-        onClose={() => {
+        onClose={(event) => {
+          if (event.target !== event.currentTarget) return;
           setIsHistoryOpen(false);
           setMobileMode("studio");
         }}

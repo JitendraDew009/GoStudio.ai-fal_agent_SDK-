@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { usePreview } from "@/context/PreviewContext";
+import ProjectName from "../studio/ProjectName";
 import Appearance from "./Appearance";
 import Wordmark from "../ui/Wordmark";
 import { useSyncExternalStore } from "react";
@@ -24,6 +25,7 @@ export default function StudioHeader({
 }: StudioHeaderProps) {
   const {
     autosave: { save, label },
+    edit,
     travel,
     canUndo,
     canRedo,
@@ -91,7 +93,12 @@ export default function StudioHeader({
           </div>
         ) : (
           <div className="min-w-0 sm:flex sm:items-center sm:gap-4">
-            <p className="truncate text-sm font-semibold sm:text-xl">{title}</p>
+            <div className="min-w-0 text-sm font-semibold sm:text-xl">
+              <ProjectName
+                title={title}
+                onRename={(title) => edit({ title })}
+              />
+            </div>
             <button
               type="button"
               aria-live="polite"

@@ -6,10 +6,12 @@ import Icon from "./ui/Icon";
 import { useEffect, useState } from "react";
 
 import {
+  renameConversation,
   getAllConversations,
   deleteConversation,
 } from "@/lib/conversationService";
 
+import ProjectName from "./studio/ProjectName";
 import { usePreview } from "@/context/PreviewContext";
 import { useProject } from "@/context/ProjectContext";
 import type { Conversation } from "@/types/conversation";
@@ -23,6 +25,7 @@ type HistoryProject = {
 export default function HistoryPanel() {
   const { openProject, clearProject } = useProject();
   const {
+    edit,
     autosave: { projectId: currentId, dirty },
   } = usePreview();
 
@@ -163,6 +166,19 @@ export default function HistoryPanel() {
     );
   }
 
+  async function renameProject(project: HistoryProject, title: string) {
+    const active = project.conversation.id === currentId;
+    const conversation = active
+      ? { ...project.conversation, title, updatedAt: new Date().toISOString() }
+      : await renameConversation(project.conversation.id, title);
+    if (active) edit({ title });
+    else window.dispatchEvent(new Event("studio-saved"));
+    const next = { ...project, conversation };
+    setSelectedProject(next);
+    setProjects((previous) =>
+      previous.map((item) => (item === project ? next : item)),
+    );
+  }
   function details(project: HistoryProject) {
     const { conversation, imageUrl, versions } = project;
     const selected =
@@ -185,9 +201,16 @@ export default function HistoryPanel() {
 
         {/* Project title */}
         <div>
-          <h3 className="break-words text-lg font-semibold leading-7">
-            {conversation.title || conversation.brief?.prompt}
-          </h3>
+          <div className="min-w-0 text-lg font-semibold leading-7">
+            <ProjectName
+              title={
+                conversation.title ||
+                conversation.brief?.prompt ||
+                "Untitled project"
+              }
+              onRename={(title) => renameProject(project, title)}
+            />
+          </div>
 
           <p className="mt-2 text-xs text-muted">
             Last updated{" "}

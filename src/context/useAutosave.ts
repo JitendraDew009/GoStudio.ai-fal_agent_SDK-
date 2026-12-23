@@ -45,9 +45,10 @@ export function useAutosave(
       ...identity,
       updatedAt: identity.createdAt,
       title:
-        activeProject?.title ||
-        messages[0]?.content.slice(0, 60) ||
-        selectedFile.name,
+        current.title ||
+        messages[0]?.content.trim().slice(0, 60) ||
+        selectedFile.name.replace(/\.[^.]+$/, "") ||
+        "Untitled project",
       productImage: selectedFile,
       generatedMedia,
       selectedGenerationId: selectedMediaId,
@@ -58,7 +59,7 @@ export function useAutosave(
       draft: message,
       draftReferences: references,
     };
-  }, [current, generatedMedia, identity, message, selectedFile, activeProject]);
+  }, [current, generatedMedia, identity, message, selectedFile]);
   const [initial] = useState(snapshot);
   const [saved, setSaved] = useState(
     activeProject && !activeProject.sample ? snapshot : null,
@@ -129,5 +130,13 @@ export function useAutosave(
           : dirty
             ? "Unsaved"
             : "Saved";
-  return { save, label, message, setMessage, projectId: identity.id, dirty };
+  return {
+    title: snapshot?.title ?? "",
+    save,
+    label,
+    message,
+    setMessage,
+    projectId: identity.id,
+    dirty,
+  };
 }

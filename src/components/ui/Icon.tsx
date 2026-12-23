@@ -13,6 +13,7 @@ type IconName =
   | "settings"
   | "display"
   | "motion"
+  | "pencil"
   | "sun"
   | "moon"
   | "image"
@@ -93,6 +94,9 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="M3 18a10 10 0 1 1 18 0H3ZM12 6v2M5 10l1.5 1.5M12 15l5-5" />
       <circle cx="12" cy="15" r="1" />
     </>
+  ),
+  pencil: (
+    <path d="M15 5l4 4M4 20l4.4-1L20 7.4a2.8 2.8 0 0 0-4-4L4.5 15 4 20Z" />
   ),
   sun: (
     <>
