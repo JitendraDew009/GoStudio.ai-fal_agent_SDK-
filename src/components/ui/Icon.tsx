@@ -11,6 +11,8 @@ type IconName =
   | "projects"
   | "library"
   | "settings"
+  | "display"
+  | "motion"
   | "sun"
   | "moon"
   | "image"
@@ -78,6 +80,18 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <circle cx="12" cy="12" r="3" />
       <path d="M10.4 2 H13.6 L14.1 4.3 Q15.2 4.6 16.1 5.1 L18.1 3.8 L20.2 5.9 L18.9 7.9 Q19.4 8.8 19.7 9.9 L22 10.4 V13.6 L19.7 14.1 Q19.4 15.2 18.9 16.1 L20.2 18.1 L18.1 20.2 L16.1 18.9 Q15.2 19.4 14.1 19.7 L13.6 22 H10.4 L9.9 19.7 Q8.8 19.4 7.9 18.9 L5.9 20.2 L3.8 18.1 L5.1 16.1 Q4.6 15.2 4.3 14.1 L2 13.6 V10.4 L4.3 9.9 Q4.6 8.8 5.1 7.9 L3.8 5.9 L5.9 3.8 L7.9 5.1 Q8.8 4.6 9.9 4.3 Z" />
+    </>
+  ),
+  display: (
+    <>
+      <rect x="2.5" y="4" width="19" height="13" rx="2" />
+      <path d="M12 17v3m-4 0h8" />
+    </>
+  ),
+  motion: (
+    <>
+      <path d="M3 18a10 10 0 1 1 18 0H3ZM12 6v2M5 10l1.5 1.5M12 15l5-5" />
+      <circle cx="12" cy="15" r="1" />
     </>
   ),
   sun: (
