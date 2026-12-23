@@ -1,7 +1,6 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-
-const AUTH_COOKIE = "product-studio-auth";
+import { AUTH_COOKIE, verifyAuthCookieValue } from "@/lib/demoAuth";
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -19,10 +18,6 @@ export function proxy(request: NextRequest) {
     Boolean(process.env.DEMO_AUTH_SESSION_SECRET);
 
   if (!authConfigured) {
-    if (process.env.NODE_ENV === "development") {
-      return NextResponse.next();
-    }
-
     if (pathname.startsWith("/api/")) {
       return NextResponse.json(
         { error: "Authentication is not configured." },
@@ -35,7 +30,7 @@ export function proxy(request: NextRequest) {
 
   const cookie = request.cookies.get(AUTH_COOKIE)?.value;
 
-  if (!cookie) {
+  if (!cookie || !verifyAuthCookieValue(cookie)) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json(
         { error: "Authentication required." },

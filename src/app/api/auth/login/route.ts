@@ -7,42 +7,10 @@ import {
   verifyDemoCredentials,
 } from "@/lib/demoAuth";
 
-const loginAttempts = new Map<
-  string,
-  { count: number; resetAt: number }
->();
-
-function isLoginRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const record = loginAttempts.get(ip);
-
-  if (!record || record.resetAt <= now) {
-    loginAttempts.set(ip, {
-      count: 1,
-      resetAt: now + 15 * 60 * 1000,
-    });
-    return false;
-  }
-
-  if (record.count >= 5) {
-    return true;
-  }
-
-  record.count += 1;
-  return false;
-}
+// Only failed credentials in production count toward the temporary limit.
+const failures = new Map<string, { count: number; resetAt: number }>();
 
 export async function POST(request: Request) {
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown";
-
-  if (isLoginRateLimited(ip)) {
-    return Response.json(
-      { error: "Too many login attempts. Please try again later." },
-      { status: 429 }
-    );
-  }
   const body = await request.json().catch(() => null);
   const loginId =
     typeof body?.loginId === "string" ? body.loginId.trim() : "";
@@ -62,18 +30,35 @@ export async function POST(request: Request) {
     !process.env.DEMO_AUTH_SESSION_SECRET
   ) {
     return Response.json(
-      { error: "Demo authentication is not configured." },
+      { error: "Authentication is not configured." },
       { status: 503 }
     );
   }
 
+  const ip = process.env.NODE_ENV === "production"
+    ? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown"
+    : null;
+  const now = Date.now();
+  const failure = ip ? failures.get(ip) : undefined;
+  if (failure && failure.resetAt > now && failure.count >= 5) {
+    return Response.json(
+      { error: "Too many failed sign-ins. Please try again later." },
+      { status: 429 }
+    );
+  }
+
   if (!verifyDemoCredentials(loginId, password)) {
+    if (ip) {
+      if (failure && failure.resetAt > now) failure.count += 1;
+      else failures.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+    }
     return Response.json(
       { error: "Invalid login ID or password." },
       { status: 401 }
     );
   }
 
+  if (ip) failures.delete(ip);
   const cookieStore = await cookies();
 
   cookieStore.set(AUTH_COOKIE, createAuthCookieValue(), {

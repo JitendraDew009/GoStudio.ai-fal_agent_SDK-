@@ -11,7 +11,11 @@ function authSecret(): string {
     throw new Error("Demo auth session secret is not configured.");
   }
 
-  return secret;
+  // Bind development cookies to this server run. Production sessions keep
+  // their configured lifetime across restarts.
+  return process.env.NODE_ENV === "development"
+    ? secret + ":" + process.env.STUDIO_DEV_RUN_ID
+    : secret;
 }
 
 export function verifyDemoCredentials(
@@ -83,7 +87,11 @@ export function verifyAuthCookieValue(value: string): boolean {
     const separator = payload.lastIndexOf(":");
     const expiresAt = Number(payload.slice(separator + 1));
 
-    return Number.isFinite(expiresAt) && expiresAt > Date.now();
+    return (
+      payload.slice(0, separator) === process.env.DEMO_AUTH_ID &&
+      Number.isFinite(expiresAt) &&
+      expiresAt > Date.now()
+    );
   } catch {
     return false;
   }
@@ -96,7 +104,7 @@ export async function requireDemoAuth(): Promise<boolean> {
     Boolean(process.env.DEMO_AUTH_SESSION_SECRET);
 
   if (!authConfigured) {
-    return process.env.NODE_ENV === "development";
+    return false;
   }
 
   const cookieStore = await cookies();
