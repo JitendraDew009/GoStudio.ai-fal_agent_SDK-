@@ -73,6 +73,9 @@ export default function LoginPage() {
       else localStorage.removeItem("studio-login");
       if (profile && name.trim())
         localStorage.setItem("studio-name", name.trim());
+      setPassword("");
+      setShowPassword(false);
+      if (!remember) setLoginId("");
       router.replace("/");
       router.refresh();
     } catch (exception) {
@@ -94,7 +97,7 @@ export default function LoginPage() {
           <h1>{profile ? "Set up your profile" : "Welcome back"}</h1>
           <p>
             {profile
-              ? "Use your demo credentials to begin."
+              ? "Use your login credentials to begin."
               : "Sign in to continue editing your projects."}
           </p>
           {profile && (
@@ -114,7 +117,7 @@ export default function LoginPage() {
             </label>
           )}
           <label>
-            Demo login ID
+            Login ID
             <span>
               <Icon name="mail" />
               <input
@@ -168,7 +171,7 @@ export default function LoginPage() {
             </button>
           </div>
           {help && (
-            <small>Contact your demo administrator for sign-in details.</small>
+            <small>Contact your administrator for sign-in details.</small>
           )}
           {error && (
             <small role="alert" className="text-danger">
@@ -185,8 +188,7 @@ export default function LoginPage() {
           </button>
           {profile && (
             <small>
-              Your name stays on this device. This requires an existing demo
-              login.
+              Your name stays on this device. This requires an existing login.
             </small>
           )}
           <footer>
