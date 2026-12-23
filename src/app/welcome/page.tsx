@@ -8,7 +8,7 @@ import styles from "./page.module.css";
 const examples = ["Skincare", "Coffee", "Headphones"];
 
 export default function Welcome() {
-  const [split, setSplit] = useState(41);
+  const [split, setSplit] = useState(43);
   const [example, setExample] = useState("");
   return (
     <main className={styles.page}>
@@ -45,23 +45,37 @@ export default function Welcome() {
             <a href="#examples">View examples</a>
           </div>
         </div>
-        <div className={styles.demo}>
-          <div style={{ width: split + "%" }}>
-            <b>
+        <div id="example" className={styles.demo}>
+          <div style={{ clipPath: "inset(0 " + (100 - split) + "% 0 0)" }}>
+            <b style={{ opacity: split < 22 ? 0 : 1 }}>
               <Icon name="image" /> Original
             </b>
           </div>
-          <div>
-            <b>
+          <div style={{ clipPath: "inset(0 0 0 " + split + "%)" }}>
+            <b style={{ opacity: split > 76 ? 0 : 1 }}>
               <Icon name="sparkles" /> Generated
             </b>
           </div>
-          <span style={{ left: split + "%" }}>‹ ›</span>
+          <i
+            aria-hidden="true"
+            className={styles.divider}
+            style={{ left: split + "%" }}
+          />
+          <span
+            aria-hidden="true"
+            style={{ left: "clamp(1.1em, " + split + "%, 100% - 1.1em)" }}
+          >
+            <Icon name="back" size={18} />
+            <Icon name="back" size={18} className="rotate-180" />
+          </span>
           <input
             type="range"
-            min="20"
-            max="80"
+            min="0"
+            max="100"
             aria-label="Compare original and generated photos"
+            aria-valuetext={
+              split + "% original, " + (100 - split) + "% generated"
+            }
             value={split}
             onChange={(e) => setSplit(+e.target.value)}
           />
