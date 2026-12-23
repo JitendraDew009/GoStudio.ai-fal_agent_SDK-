@@ -70,7 +70,24 @@ test("parallel clients, restart, terminal jobs and budget", (t) => {
     restored.close();
   }
 });
-test("only pre-submit failures can release a reservation", () => {
+test("a definite rejection releases its lease but cannot erase accepted work", () => {
+  const db = new JobLedger(":memory:");
+  try {
+    const first = db.reserve("a", "operation", "text", 1);
+    assert.ok(first.lease);
+    db.submitting(first.lease);
+    db.rejected(first.lease);
+    const retry = db.reserve("a", "operation", "text", 1);
+    assert.ok(retry.lease);
+    db.submitting(retry.lease);
+    db.accept(retry.lease, "job");
+    db.rejected(retry.lease);
+    assert.equal(db.reserve("a", "operation", "text", 1).requestId, "job");
+  } finally {
+    db.close();
+  }
+});
+test("abandoning an upload cannot release an uncertain submission", () => {
   const db = new JobLedger(":memory:");
   try {
     const attempt = db.reserve("x", "a", "p", 2, 0);

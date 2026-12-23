@@ -1,7 +1,7 @@
 import { readReferences } from "@/lib/references";
 import { createHash } from "node:crypto";
 import { buildImageEditRequest } from "@/lib/falImageRequest";
-import { submitImageEdit } from "@/lib/falImageExecution";
+import { submitImageEdit, SubmissionRejected } from "@/lib/falImageExecution";
 import { capabilities, trustedOrigin } from "@/lib/capabilities";
 import { isPlatform, ratioFor } from "@/lib/campaign";
 import { getGenerationSession } from "@/lib/generationSession";
@@ -260,11 +260,17 @@ export async function POST(request: Request) {
       );
     }
     withLedger((db) => db.submitting(lease));
-    const { requestId } = await submitImageEdit({
+    const submission = await submitImageEdit({
       ...plan,
       imageUrl: textOnly ? null : urls[0],
       referenceUrls: urls.slice(1),
+    }).catch((error: unknown) => {
+      if (!(error instanceof SubmissionRejected)) throw error;
+      withLedger((db) => db.rejected(lease));
+      return Response.json({ error: error.message }, { status: 422 });
     });
+    if (submission instanceof Response) return submission;
+    const { requestId } = submission;
     withLedger((db) => db.accept(lease, requestId));
     return queued(requestId);
   } catch {

@@ -7,6 +7,8 @@ import {
 
 const IMAGE_EDIT_ENDPOINT = "google/nano-banana-2.1/edit";
 
+export class SubmissionRejected extends Error {}
+
 // Validate direct image generation permissions
 export function validateImageExecutionPermission(approved: boolean): void {
   if (typeof window !== "undefined") {
@@ -59,6 +61,22 @@ export async function submitImageEdit(input: ImageEditRequestInput) {
   });
 
   if (!response.ok) {
+    if ([401, 403].includes(response.status))
+      throw new SubmissionRejected(
+        "fal denied access. Check the API key and model permissions.",
+      );
+    if (response.status === 402)
+      throw new SubmissionRejected(
+        "fal declined the request. Check your available credits.",
+      );
+    if (response.status === 429)
+      throw new SubmissionRejected(
+        "fal is limiting requests. Wait before trying again.",
+      );
+    if ([400, 422].includes(response.status))
+      throw new SubmissionRejected(
+        "fal rejected the image instructions. Review the prompt and campaign format.",
+      );
     throw new Error(`Image submission failed: ${response.status}`);
   }
 

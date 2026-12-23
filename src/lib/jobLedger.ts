@@ -7,8 +7,7 @@ export function ledgerPath() {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   return join(dir, "jobs.sqlite");
 }
-// Only a leased upload is safe to retry. Once submitting, never automatically
-// resubmit, even after a crash or a provider timeout.
+// Unknown submission outcomes stay locked, even after a crash or timeout.
 export class JobLedger {
   private db: DatabaseSync;
   constructor(path: string) {
@@ -83,6 +82,13 @@ export class JobLedger {
   abandon(lease: string) {
     this.db
       .prepare("DELETE FROM jobs WHERE lease=? AND phase='upload'")
+      .run(lease);
+  }
+  rejected(lease: string) {
+    this.db
+      .prepare(
+        "DELETE FROM jobs WHERE lease=? AND phase='submitting' AND request IS NULL",
+      )
       .run(lease);
   }
   submitting(lease: string) {

@@ -8,6 +8,10 @@ if (process.env.NODE_ENV === "development") {
 }
 
 const nextConfig: NextConfig = {
+  ...(process.env.NODE_ENV === "development" &&
+  process.env.STUDIO_LOCAL_LIVE === "1"
+    ? { distDir: ".next/live" }
+    : {}),
   env: { NEXT_PUBLIC_STUDIO_VERCEL: process.env.VERCEL === "1" ? "1" : "0" },
   ...(process.env.VERCEL !== "1" && process.env.STUDIO_PACKAGE === "true"
     ? { output: "standalone" as const }

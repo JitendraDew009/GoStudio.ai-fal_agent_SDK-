@@ -10,12 +10,14 @@ if (!process.env.FAL_KEY || process.env.VERCEL) {
 const next = createRequire(import.meta.url).resolve("next/dist/bin/next");
 const server = spawn(
   process.execPath,
-  [next, "dev", "-H", "127.0.0.1", "-p", "3000"],
+  [next, "dev", "-H", "127.0.0.1", "-p", "3100"],
   {
     stdio: "inherit",
     env: {
       ...process.env,
       NODE_USE_SYSTEM_CA: "1",
+      NEXT_TURBOPACK_EXPERIMENTAL_USE_SYSTEM_TLS_CERTS: "1",
+      STUDIO_LOCAL_LIVE: "1",
       STUDIO_OFFLINE: "false",
       FAL_GENERATION_ENABLED: "true",
       FAL_DIRECT_EDIT_ENABLED: "true",
