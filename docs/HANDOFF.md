@@ -1,6 +1,10 @@
 # Product Studio | Start here
 
-**Checkpoint** — Local pilot at code commit `21b25b2` on `main`. **Next task** — M1 in [CHAT_PROMPTS.md](./CHAT_PROMPTS.md), a no-spend end-to-end rehearsal. Last verified live state was a local server with real image generation enabled and local chat planning. No paid image was requested. This is not ready for public multi-user use.
+**Latest reviewer checkpoint — main at e085cfb.** Vercel only. The earlier M1–M9 roadmap is deferred. Resume by checking the protected [preview](https://product-studio-3v9s457lb-jitendra-e9ce.vercel.app) in an authorized browser. Preview login variables were created as sensitive values. Keep protection on. Automated access via a shareable URL was rejected. Do not promote before verifying the hosted login, offline workflow, download, restore and logout. Production credentials and a fresh production deployment are still pending. Keep paid calls disabled.
+
+The local Vercel build passed 24 tests, TypeScript, lint and build. Isolated Chrome exercised sign-in, product upload, two references, brief, approval, local preview, comparison, a 1,169,429-byte download, mobile layout, project restore and logout. Invalid requests returned 400, 413, 403 and 401 as expected. Read-only fal Agent SDK list and retrieve succeeded. No Agent run, paid generation or hosted inference was tested.
+
+**Previous checkpoint** — Local pilot at code commit `21b25b2` on `main`. Last verified live state was a local server with real image generation enabled and local chat planning. No paid image was requested. This is not ready for public multi-user use.
 
 **Context for the next chat** — The owner is Jitendra. This Next.js project began as the GoStudio take-home and is becoming an image-only campaign editor. Preserve the working take-home and the approved UI. Desktop comes first, with a usable mobile experience. The owner wants ₹0 infrastructure spending, short chats, verified changes and incremental local Git commits. This is a summary of repository evidence and reported checks, not access to previous chats. Check actual files and Git state before changing anything.
 
