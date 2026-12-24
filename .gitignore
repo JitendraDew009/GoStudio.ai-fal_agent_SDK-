@@ -19,15 +19,27 @@ next-env.d.ts
 /coverage/
 /playwright-report/
 /test-results/
+/test-output/
+/ProductStudioTest/
 
 # Environment variables and API credentials
 .env
 .env.*
 !.env.example
+.envrc
+.npmrc
+.netrc
 *.pem
 *.key
 *.p12
 *.pfx
+*.cer
+*.crt
+*.jks
+*.keystore
+credentials.json
+secrets.json
+service-account*.json
 
 # fal AI credentials
 .fal/
@@ -52,8 +64,20 @@ fal-config.local.json
 /uploads/
 /generated/
 /generated-media/
-/test-output/
-/ProductStudioTest/
+
+# Local databases and storage
+*.sqlite
+*.sqlite3
+*.db
+supabase/.temp/
+.supabase/
+
+# Local caches
+.cache/
+.tmp/
+.turbo/
+.parcel-cache/
+.eslintcache
 
 # Vercel
 .vercel
@@ -82,5 +106,3 @@ desktop.ini
 # Temporary files
 *.tmp
 *.temp
-.cache/
-.tmp/
