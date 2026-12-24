@@ -195,7 +195,7 @@ test("polling follows one request through queue, processing and an existing loca
         });
       }
       assert.equal(path, "/api/generate/status?requestId=sample");
-      assert.equal(options.method, "GET");
+      assert.equal(options.method, "POST");
       const status = statuses.shift();
       assert.ok(status);
       return Response.json({

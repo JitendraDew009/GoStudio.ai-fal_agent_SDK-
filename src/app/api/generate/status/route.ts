@@ -21,7 +21,7 @@ const headers = {
   "Cache-Control": "private, no-store",
 };
 
-export async function GET(request: Request) {
+export async function POST(request: Request) {
   if (!(await requireDemoAuth())) {
     return Response.json(
       { error: "Authentication required." },
