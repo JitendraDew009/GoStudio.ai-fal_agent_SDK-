@@ -24,7 +24,7 @@ export default function StudioHeader({
   onOpenProjects,
 }: StudioHeaderProps) {
   const {
-    autosave: { save, label },
+    autosave: { save, label, error: saveError },
     edit,
     travel,
     canUndo,
@@ -102,7 +102,7 @@ export default function StudioHeader({
             <button
               type="button"
               aria-live="polite"
-              title="Save on this browser"
+              title="Save this project and its images"
               onClick={() => void save(true)}
               className={
                 "block whitespace-nowrap text-xs font-medium sm:rounded-full sm:border sm:px-3 sm:py-1 sm:text-sm " +
@@ -118,6 +118,15 @@ export default function StudioHeader({
               {label === "Saved" ? "✓ " : label === "Unsaved" ? "● " : ""}
               {label}
             </button>
+            {saveError && (
+              <span
+                role="alert"
+                title={saveError}
+                className="max-w-40 truncate text-xs text-danger"
+              >
+                Save failed. Retry.
+              </span>
+            )}
           </div>
         )}
       </div>

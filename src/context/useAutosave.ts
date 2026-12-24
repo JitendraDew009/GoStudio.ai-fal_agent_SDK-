@@ -74,6 +74,7 @@ export function useAutosave(
     activeProject && !activeProject.sample ? snapshot : null,
   );
   const [failure, setFailure] = useState<Conversation | null>(null);
+  const [saveError, setSaveError] = useState("");
   const [writing, setWriting] = useState<Conversation | null>(null);
   const queue = useRef<{ record: Conversation; done: Promise<boolean> } | null>(
     null,
@@ -91,10 +92,14 @@ export function useAutosave(
         try {
           await saveConversation(snapshot);
           setSaved(snapshot);
+          setSaveError("");
           window.dispatchEvent(new Event("studio-saved"));
           return true;
-        } catch {
+        } catch (error) {
           setFailure(snapshot);
+          setSaveError(
+            error instanceof Error ? error.message : "Could not save the project.",
+          );
           return false;
         } finally {
           if (queue.current?.record === snapshot) {
@@ -143,6 +148,7 @@ export function useAutosave(
     title: snapshot?.title ?? "",
     save,
     label,
+    error: saveError,
     message,
     setMessage,
     projectId: identity.id,

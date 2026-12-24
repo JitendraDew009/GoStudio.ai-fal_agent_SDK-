@@ -8,13 +8,16 @@ export function getFalClient() {
   }
 
   const apiKey = process.env.FAL_KEY;
+  const access = capabilities();
 
   if (
-    (process.env.VERCEL === "1" && !capabilities().liveGeneration) ||
+    (process.env.VERCEL === "1" &&
+      !access.liveGeneration &&
+      !access.liveChat) ||
     process.env.STUDIO_OFFLINE !== "false" ||
     !apiKey
   ) {
-    throw new Error("FAL_KEY is missing from environment variables.");
+    throw new Error("fal access is disabled or not configured.");
   }
 
   return createFalClient({
@@ -24,7 +27,7 @@ export function getFalClient() {
 
 // Get the fal Agent SDK
 export function getFalAgent() {
-  if (process.env.VERCEL === "1")
-    throw Error("Hosted Agent access is disabled.");
+  if (!capabilities().liveChat)
+    throw Error("fal Agent access is disabled.");
   return getFalClient().agent;
 }

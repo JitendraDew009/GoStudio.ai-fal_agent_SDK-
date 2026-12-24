@@ -29,15 +29,15 @@ export function capabilities() {
           process.env.DEMO_AUTH_SESSION_SECRET,
         )
       : Boolean(process.env.STUDIO_DATA_DIR));
+  const agentAllowed =
+    online &&
+    process.env.FAL_AGENT_MODE === "live" &&
+    process.env.STUDIO_ALLOW_AGENT === "true";
   return {
     limit,
     offlinePreview: process.env.STUDIO_OFFLINE !== "false",
     liveChat:
-      online &&
-      dev &&
-      !vercel &&
-      process.env.FAL_AGENT_MODE === "live" &&
-      process.env.STUDIO_ALLOW_AGENT === "true",
+      agentAllowed && (vercel ? hostedReady : dev || hostedReady),
     liveGeneration:
       online &&
       (vercel ? hostedReady : dev || hostedReady) &&
