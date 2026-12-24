@@ -1,6 +1,6 @@
 # Product Studio
 
-For the current local pilot, test results and remaining work, see the [project handoff](docs/HANDOFF.md) and [single-session prompts](docs/CHAT_PROMPTS.md).
+Product Studio is a Next.js image editing and campaign workspace built with React and TypeScript.
 
 Product Studio is a conversational AI creative workspace for preparing and reviewing product advertisements. It supports image upload, URL import, creative clarification, prompt refinement, mock previews, saved project history, and a guarded real fal image-generation integration.
 
@@ -49,13 +49,13 @@ Use Node 22.23 or compatible newer Node with built-in SQLite. Demo credentials a
 - `DEMO_AUTH_PASSWORD`: demo password.
 - `DEMO_AUTH_SESSION_SECRET`: HMAC secret for the HTTP-only demo session.
 
-## Vercel reviewer deployment
+## Deployment
 
-Vercel is the deployment target. Use the existing product-studio project with the Next.js preset and Node 22.x. Follow the [reviewer checklist](docs/RELEASE.md#vercel-reviewer-release) for an offline deployment or the [hosted generation guide](docs/HOSTED_GENERATION.md) to configure Supabase and enable approved fal requests.
+Vercel is the deployment target. Use the Next.js preset and Node 22.x.
 
-Sign in, upload a photo or explore the sample, send a brief, choose a placement and style, review and approve, then choose Try mock preview. Compare, download and reopen in the same browser. This exercises local previews. Text-only creation requires live inference and cannot produce an image on the hosted reviewer build.
+Sign in, upload a photo or explore the sample, send a brief, choose a placement and style, review and approve, then choose Try mock preview. Compare, download and reopen in the same browser.
 
-The optional local command `npm run dev:live` binds to http://127.0.0.1:3100 and can consume credits after approval. The normal local command uses port 3000. The two origins have separate histories.
+The optional local command `npm run dev:live` binds to `http://127.0.0.1:3100` and can consume credits after approval. The normal local command uses port 3000.
 
 ## Generation safety
 
@@ -85,10 +85,3 @@ npm.cmd run build
 ```
 
 No live fal generation request is made by these commands.
-
-## Documentation
-
-- Architecture: `docs/ARCHITECTURE.md`
-- Testing: `docs/TESTING.md`
-- Demo walkthrough: `docs/DEMO_SCRIPT.md`
-- Submission checklist: `docs/SUBMISSION_CHECKLIST.md`

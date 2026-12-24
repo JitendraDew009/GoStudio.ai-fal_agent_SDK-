@@ -106,3 +106,9 @@ desktop.ini
 # Temporary files
 *.tmp
 *.temp
+.cache/
+.tmp/
+
+# Internal project instructions and development documentation
+/AGENTS.md
+/docs/
