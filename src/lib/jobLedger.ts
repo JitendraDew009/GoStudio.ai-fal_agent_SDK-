@@ -53,7 +53,9 @@ export class JobLedger {
         )
           return { error: "An edit is still pending. Resume that edit first." };
         const count = db
-          .prepare("SELECT count(*) AS total FROM jobs WHERE started>=?")
+          .prepare(
+            "SELECT count(*) AS total FROM jobs WHERE started>=? OR phase IN ('submitting','queued')",
+          )
           .get(now - 86400000);
         if (
           !Number.isSafeInteger(limit) ||
@@ -91,13 +93,13 @@ export class JobLedger {
       )
       .run(lease);
   }
-  submitting(lease: string) {
+  submitting(lease: string, now = Date.now()) {
     if (
       !this.db
         .prepare(
-          "UPDATE jobs SET phase='submitting' WHERE phase='upload' AND lease=?",
+          "UPDATE jobs SET phase='submitting', started=? WHERE phase='upload' AND lease=? AND started>=?",
         )
-        .run(lease).changes
+        .run(now, lease, now - 300000).changes
     )
       throw Error("Upload lease expired");
   }
@@ -124,13 +126,5 @@ export class JobLedger {
         "UPDATE jobs SET phase=? WHERE owner=? AND request=? AND phase='queued'",
       )
       .run(phase, owner, request);
-  }
-}
-export function withLedger<T>(fn: (ledger: JobLedger) => T) {
-  const ledger = new JobLedger(ledgerPath());
-  try {
-    return fn(ledger);
-  } finally {
-    ledger.close();
   }
 }

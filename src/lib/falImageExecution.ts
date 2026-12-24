@@ -1,3 +1,4 @@
+import { capabilities } from "./capabilities";
 import { getFalClient } from "./falClient";
 
 import {
@@ -19,12 +20,7 @@ export function validateImageExecutionPermission(approved: boolean): void {
     throw new Error("Generation approval is required.");
   }
 
-  if (
-    process.env.VERCEL === "1" ||
-    process.env.STUDIO_OFFLINE !== "false" ||
-    process.env.FAL_GENERATION_ENABLED !== "true" ||
-    process.env.FAL_DIRECT_EDIT_ENABLED !== "true"
-  ) {
+  if (!capabilities().liveGeneration) {
     throw new Error("Image generation is disabled.");
   }
 
@@ -72,10 +68,6 @@ export async function submitImageEdit(input: ImageEditRequestInput) {
     if (response.status === 429)
       throw new SubmissionRejected(
         "fal is limiting requests. Wait before trying again.",
-      );
-    if ([400, 422].includes(response.status))
-      throw new SubmissionRejected(
-        "fal rejected the image instructions. Review the prompt and campaign format.",
       );
     throw new Error(`Image submission failed: ${response.status}`);
   }

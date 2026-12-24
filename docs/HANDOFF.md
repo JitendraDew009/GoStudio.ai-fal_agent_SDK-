@@ -65,5 +65,7 @@ Use [CHAT_PROMPTS.md](./CHAT_PROMPTS.md). Start with M1. Keep real tests separat
 
 ### Session log
 
+- Baseline `e085cfb` plus in-progress hosted implementation — Added Supabase PostgreSQL ledger adapter and migration, hosted fail-closed capability checks, status-route origin protection, and local ledger quota hardening. Added 27 automated tests (26 passing, 1 skipped awaiting an isolated PostgreSQL database). TypeScript, ESLint and the Next.js production build pass. Desktop 1280×800 and mobile 390×844 login screenshots showed no horizontal overflow; no paid fal request or live hosted database test was performed. Remaining: create a Supabase project manually, apply the migration, add Vercel secrets, enable the SQL kill-switch only after authorization, and optionally run the isolated PostgreSQL contract test.
+
 - Baseline `21b25b2` — Core text and photo workflows implemented locally. 22 tests passed. M1 next. No current authorization to spend, push or deploy.
 - Append one short line per chat with the code commit, checks, limits, any provider spend or deployment, unresolved defects and next prompt. Update the top checkpoint if the next milestone changes.

@@ -1,10 +1,14 @@
 "use client";
 
+import {
+  useGenerationAvailability,
+  type GenerationAvailability,
+} from "./studio/useGenerationAvailability";
 import { useEffect, useRef, useState } from "react";
 
 import { usePreview } from "@/context/PreviewContext";
 
-import { submitGenerationRequest } from "@/lib/generationApi";
+import { RejectedSubmissionError, submitGenerationRequest } from "@/lib/generationApi";
 
 import { TerminalJobError } from "@/lib/generationResultApi";
 import { pollImageGeneration } from "@/lib/imageGenerationPolling";
@@ -21,6 +25,8 @@ type LiveGenerationButtonProps = {
   platform: Platform;
   ratio: import("@/lib/campaign").Ratio;
   approved: boolean;
+  availability?: GenerationAvailability;
+  onReviewAgain?: () => void;
 };
 
 type PendingOperation = {
@@ -81,6 +87,8 @@ export default function LiveGenerationButton({
   platform,
   ratio,
   approved,
+  availability,
+  onReviewAgain,
 }: LiveGenerationButtonProps) {
   const {
     status,
@@ -98,38 +106,15 @@ export default function LiveGenerationButton({
   const [error, setError] = useState("");
 
   const [success, setSuccess] = useState(false);
-  const [liveEnabled, setLiveEnabled] = useState<boolean | null>(null);
+  const [submissionEnded, setSubmissionEnded] = useState(false);
+  const detectedAvailability = useGenerationAvailability(
+    availability === undefined,
+  );
+  const mode = availability ?? detectedAvailability;
 
   const controllerRef = useRef<AbortController | null>(null);
 
   const pendingRef = useRef(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadCapability() {
-      try {
-        const response = await fetch("/api/health", {
-          cache: "no-store",
-          signal: controller.signal,
-        });
-
-        const result = await response.json().catch(() => null);
-
-        if (!controller.signal.aborted) {
-          setLiveEnabled(response.ok && result?.liveGeneration === true);
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setLiveEnabled(false);
-        }
-      }
-    }
-
-    void loadCapability();
-
-    return () => controller.abort();
-  }, []);
 
   // Stop local tracking when component unmounts
   useEffect(() => {
@@ -144,7 +129,14 @@ export default function LiveGenerationButton({
   }, [generationPrompt, selectedFile, platform, cancelGeneration]);
 
   async function handleGenerate() {
-    if (!approved || pendingRef.current || status === "generating") {
+    if (
+      !approved ||
+      mode !== "live" ||
+      success ||
+      submissionEnded ||
+      pendingRef.current ||
+      status === "generating"
+    ) {
       return;
     }
 
@@ -314,8 +306,10 @@ export default function LiveGenerationButton({
         return;
       }
 
-      if (exception instanceof TerminalJobError && storageKey)
-        localStorage.removeItem(storageKey);
+      if (exception instanceof TerminalJobError || exception instanceof RejectedSubmissionError) {
+        if (storageKey) localStorage.removeItem(storageKey);
+        setSubmissionEnded(true);
+      }
       const message =
         exception instanceof Error
           ? exception.message
@@ -354,17 +348,15 @@ export default function LiveGenerationButton({
     cancelGeneration();
   }
 
-  if (liveEnabled === null && !selectedFile)
-    return <p role="status">Checking generation access...</p>;
-  if (!liveEnabled && approved && !selectedFile)
+  if (!approved) return null;
+  if (mode !== "live")
     return (
       <p role="status" className="rounded-xl bg-surface p-4 text-sm text-muted">
-        Live generation is off. Your description stays on this device.
+        {mode === "checking"
+          ? "Checking generation access…"
+          : "Live image generation is unavailable. Your project stays on this device."}
       </p>
     );
-  if (!liveEnabled || !approved) {
-    return null;
-  }
 
   return (
     <div className="space-y-2 rounded-2xl border border-border bg-surface-elevated p-3">
@@ -434,7 +426,10 @@ export default function LiveGenerationButton({
       )}
 
       {/* Generation action */}
-      {!isProcessing && (
+      {submissionEnded && onReviewAgain && (
+        <button type="button" onClick={onReviewAgain} className="text-sm text-primary underline">Review again</button>
+      )}
+      {!isProcessing && !success && !submissionEnded && (
         <button
           type="button"
           ref={revealAction}
@@ -444,11 +439,9 @@ export default function LiveGenerationButton({
         >
           {error
             ? "Retry or resume generation"
-            : success
-              ? "✦ Generate another advertisement"
-              : selectedFile
-                ? "Generate AI Advertisement"
-                : "Generate image"}
+            : selectedFile
+              ? "Generate AI Advertisement"
+              : "Generate image"}
         </button>
       )}
     </div>

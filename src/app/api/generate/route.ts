@@ -177,6 +177,11 @@ export async function POST(request: Request) {
     approved: true,
   };
   if (mode === "mock") {
+    if (!capabilities().offlinePreview)
+      return Response.json(
+        { error: "Mock previews are disabled in live mode." },
+        { status: 403 },
+      );
     const prepared = buildImageEditRequest({
       ...plan,
       imageUrl: textOnly ? null : "https://fixture.invalid/product",
@@ -211,7 +216,7 @@ export async function POST(request: Request) {
       { error: "Live generation unavailable." },
       { status: 403 },
     );
-  const { withLedger } = await import("@/lib/jobLedger");
+  const { withGenerationLedger } = await import("@/lib/generationLedger");
   const owner = await getGenerationSession();
   if (!owner)
     return Response.json(
@@ -239,8 +244,9 @@ export async function POST(request: Request) {
       },
       { status: 202 },
     );
+  let reserved = false;
   try {
-    const reservation = withLedger((db) =>
+    const reservation = await withGenerationLedger((db) =>
       db.reserve(owner, operationId, fingerprint, config.limit),
     );
     if (reservation.error)
@@ -248,6 +254,7 @@ export async function POST(request: Request) {
     if (reservation.requestId) return queued(reservation.requestId);
     const lease = reservation.lease;
     if (!lease) throw Error("No lease");
+    reserved = true;
     let urls: string[];
     try {
       urls = await Promise.all(
@@ -256,31 +263,32 @@ export async function POST(request: Request) {
         ),
       );
     } catch {
-      withLedger((db) => db.abandon(lease));
+      await withGenerationLedger((db) => db.abandon(lease));
       return Response.json(
         { error: "Upload failed before submission. You can retry." },
         { status: 502 },
       );
     }
-    withLedger((db) => db.submitting(lease));
+    await withGenerationLedger((db) => db.submitting(lease));
     const submission = await submitImageEdit({
       ...plan,
       imageUrl: textOnly ? null : urls[0],
       referenceUrls: urls.slice(1),
-    }).catch((error: unknown) => {
+    }).catch(async (error: unknown) => {
       if (!(error instanceof SubmissionRejected)) throw error;
-      withLedger((db) => db.rejected(lease));
-      return Response.json({ error: error.message }, { status: 422 });
+      await withGenerationLedger((db) => db.rejected(lease));
+      return Response.json({ error: error.message, code: "SUBMISSION_REJECTED" }, { status: 422 });
     });
     if (submission instanceof Response) return submission;
     const { requestId } = submission;
-    withLedger((db) => db.accept(lease, requestId));
+    await withGenerationLedger((db) => db.accept(lease, requestId));
     return queued(requestId);
   } catch {
     return Response.json(
       {
-        error:
-          "Submission could not be confirmed. Check the job before starting another.",
+        error: reserved
+          ? "Submission could not be confirmed. Check the job before starting another."
+          : "Job storage unavailable. No image request was sent.",
       },
       { status: 503 },
     );

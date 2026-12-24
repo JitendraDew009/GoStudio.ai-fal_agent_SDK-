@@ -3,14 +3,6 @@
   "framework": "nextjs",
   "functions": {
     "src/app/api/chat/route.ts": { "maxDuration": 30 },
-    "src/app/api/generate/route.ts": { "maxDuration": 30 }
-  },
-  "env": {
-    "STUDIO_OFFLINE": "true"
-  },
-  "build": {
-    "env": {
-      "STUDIO_OFFLINE": "true"
-    }
+    "src/app/api/generate/route.ts": { "maxDuration": 60 }
   }
 }

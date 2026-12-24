@@ -98,7 +98,7 @@ test("abandoning an upload cannot release an uncertain submission", () => {
     const renewed = db.reserve("x", "a", "p", 2, 310000);
     assert.ok(renewed.lease);
     assert.throws(() => db.submitting(retry.lease!));
-    db.submitting(renewed.lease);
+    db.submitting(renewed.lease, 310000);
     db.abandon(renewed.lease);
     assert.ok(db.reserve("x", "a", "p", 2, 999999).error);
   } finally {

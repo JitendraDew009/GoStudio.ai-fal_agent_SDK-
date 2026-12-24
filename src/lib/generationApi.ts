@@ -2,6 +2,8 @@ import { postStudioForm } from "./studioRequest";
 import { addPhotos } from "@/components/studio/prepareReference";
 import type { Platform } from "@/types/creative";
 
+export class RejectedSubmissionError extends Error {}
+
 // Supported execution modes
 export type GenerationMode = "mock" | "live";
 
@@ -167,6 +169,10 @@ export async function submitGenerationRequest(
 
   // Parse response
   const result = await response.json().catch(() => null);
+
+  if (response.status === 422 && result?.code === "SUBMISSION_REJECTED") {
+    throw new RejectedSubmissionError(result.error);
+  }
 
   if (!response.ok) {
     throw new Error(

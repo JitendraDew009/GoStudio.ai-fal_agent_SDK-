@@ -1,5 +1,7 @@
 # Architecture
 
+The current [hosted generation design](HOSTED_GENERATION.md) adds a transactional Supabase ledger for Vercel. The local SQLite ledger and IndexedDB project storage retain their existing roles.
+
 ## Client
 
 - React 19 client components provide the creative workspace.
@@ -26,4 +28,4 @@
 
 ## Deployment limitation
 
-The current operation reservation and tracking implementation is local-development only. Hosted live generation remains disabled until a durable server-side store is configured.
+Local development uses SQLite. Vercel uses Supabase PostgreSQL through a service-only RPC and never falls back to filesystem or memory. Hosted live generation remains disabled until the migration, credentials and explicit kill switch are configured.

@@ -51,7 +51,7 @@ Use Node 22.23 or compatible newer Node with built-in SQLite. Demo credentials a
 
 ## Vercel reviewer deployment
 
-Vercel is the only deployment target. Follow the [release checklist](docs/RELEASE.md#vercel-reviewer-release). Use the existing product-studio project with the Next.js preset and Node 22.x. Configure the three DEMO_AUTH variables separately for Preview and Production as sensitive server values. Omit the provider key. The checked-in configuration forces offline mode on Vercel.
+Vercel is the deployment target. Use the existing product-studio project with the Next.js preset and Node 22.x. Follow the [reviewer checklist](docs/RELEASE.md#vercel-reviewer-release) for an offline deployment or the [hosted generation guide](docs/HOSTED_GENERATION.md) to configure Supabase and enable approved fal requests.
 
 Sign in, upload a photo or explore the sample, send a brief, choose a placement and style, review and approve, then choose Try mock preview. Compare, download and reopen in the same browser. This exercises local previews. Text-only creation requires live inference and cannot produce an image on the hosted reviewer build.
 
@@ -73,7 +73,7 @@ Mock previews are created locally and are never presented as AI results.
 
 ## Security limitations
 
-The current shared demo login is for a limited pilot. Projects stay in this browser. The SQLite job ledger requires one server with a persistent local volume. Public paid access requires individual identities and per-user quotas.
+The shared demo login is for a limited pilot. Projects stay in this browser. SQLite tracks local jobs, and Supabase tracks hosted jobs. Public paid access requires individual identities and per-user quotas.
 
 ## Verification
 

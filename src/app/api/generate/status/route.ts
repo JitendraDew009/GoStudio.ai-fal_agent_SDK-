@@ -5,7 +5,7 @@ import {
 
 import { getGenerationSession } from "@/lib/generationSession";
 
-import { capabilities } from "@/lib/capabilities";
+import { capabilities, trustedOrigin } from "@/lib/capabilities";
 import { requireDemoAuth } from "@/lib/demoAuth";
 
 type FalImageResult = {
@@ -26,6 +26,12 @@ export async function GET(request: Request) {
     return Response.json(
       { error: "Authentication required." },
       { status: 401, headers },
+    );
+  }
+  if (!trustedOrigin(request)) {
+    return Response.json(
+      { error: "Untrusted request origin." },
+      { status: 403, headers },
     );
   }
   if (!capabilities().liveGeneration) {
@@ -57,15 +63,15 @@ export async function GET(request: Request) {
   }
 
   // Verify request ownership
-  const { withLedger } = await import("@/lib/jobLedger");
-  if (!withLedger((db) => db.owns(ownerId, requestId))) {
-    return Response.json(
-      { error: "Request access denied." },
-      { status: 403, headers },
-    );
-  }
-
+  const { withGenerationLedger } = await import("@/lib/generationLedger");
   try {
+    if (!(await withGenerationLedger((db) => db.owns(ownerId, requestId)))) {
+      return Response.json(
+        { error: "Request access denied." },
+        { status: 403, headers },
+      );
+    }
+
     // Retrieve existing fal request
     const status = await getImageEditStatus(requestId);
     const statusName = String(status.status);
@@ -99,7 +105,9 @@ export async function GET(request: Request) {
     }
 
     if (statusName === "COMPLETED") {
-      withLedger((db) => db.finish(ownerId, requestId, "completed"));
+      await withGenerationLedger((db) =>
+        db.finish(ownerId, requestId, "completed"),
+      );
       const result = (await getImageEditResult(requestId)) as FalImageResult;
 
       const image = result.images?.[0];
@@ -156,7 +164,9 @@ export async function GET(request: Request) {
     }
 
     if (statusName === "FAILED" || statusName === "CANCELLED") {
-      withLedger((db) => db.finish(ownerId, requestId, "failed"));
+      await withGenerationLedger((db) =>
+        db.finish(ownerId, requestId, "failed"),
+      );
       return Response.json(
         { error: "Generation request ended before completion." },
         { status: 410, headers },

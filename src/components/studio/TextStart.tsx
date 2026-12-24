@@ -164,6 +164,7 @@ export default function TextStart() {
             ratio={ratio}
             approved
             onCreated={startProject}
+            onReviewAgain={() => setReview(false)}
           />
         </>
       )}

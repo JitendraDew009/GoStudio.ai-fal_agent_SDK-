@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useGenerationAvailability } from "./studio/useGenerationAvailability";
 import LiveGenerationButton from "./LiveGenerationButton";
 
 import { dimensions, type Ratio } from "@/lib/campaign";
@@ -134,6 +135,7 @@ export default function GenerationApproval({
     approval.references.length === references.length &&
     references.every((f, i) => approval.references[i] === f);
 
+  const availability = useGenerationAvailability(true);
   const isGenerating = status === "generating";
 
   // Cancel pending work when inputs change
@@ -197,7 +199,12 @@ export default function GenerationApproval({
 
   // Submit approved generation request
   async function handleGenerate() {
-    if (!isApproved || isGenerating || pendingRef.current) {
+    if (
+      availability !== "offline" ||
+      !isApproved ||
+      isGenerating ||
+      pendingRef.current
+    ) {
       return;
     }
 
@@ -356,97 +363,104 @@ export default function GenerationApproval({
           </div>
 
           {/* Real AI generation */}
-          {isApproved && platform && (
+          {availability !== "offline" && platform && (
             <LiveGenerationButton
               generationPrompt={generationPrompt}
               selectedFile={selectedFile}
               platform={platform}
               ratio={ratio}
               references={references}
+              availability={availability}
               approved={isApproved}
             />
           )}
 
-          {/* Mock mode disclosure */}
-          <div className="rounded-xl border border-warning/20 bg-warning/10 p-3">
-            <p className="text-xs leading-5 text-warning">
-              The optional mock preview runs locally and uses no generation
-              credits.
-            </p>
-          </div>
-
-          {/* Loading state */}
-          {isGenerating && isMockProcessing && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="rounded-xl border border-primary/20 bg-primary/5 p-4"
-            >
-              <div className="flex items-center gap-3">
-                <span
-                  aria-hidden="true"
-                  className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent"
-                />
-
-                <p className="text-sm font-medium text-primary">
-                  {progressMessage || "Preparing preview..."}
+          {availability === "offline" && (
+            <>
+              {/* Mock mode disclosure */}
+              <div className="rounded-xl border border-warning/20 bg-warning/10 p-3">
+                <p className="text-xs leading-5 text-warning">
+                  The optional mock preview runs locally and uses no generation
+                  credits.
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={handleCancelGeneration}
-                className="mt-4 text-sm font-medium text-red-600 hover:underline"
-              >
-                Cancel generation
-              </button>
-            </div>
+              {/* Loading state */}
+              {isGenerating && isMockProcessing && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="rounded-xl border border-primary/20 bg-primary/5 p-4"
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent"
+                    />
+
+                    <p className="text-sm font-medium text-primary">
+                      {progressMessage || "Preparing preview..."}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleCancelGeneration}
+                    className="mt-4 text-sm font-medium text-red-600 hover:underline"
+                  >
+                    Cancel generation
+                  </button>
+                </div>
+              )}
+
+              {/* Success state */}
+              {status === "completed" && !error && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-primary/20 bg-primary/5 p-4"
+                >
+                  <p className="text-sm font-semibold text-primary">
+                    ✓ Mock preview ready
+                  </p>
+
+                  <p className="mt-2 text-xs leading-5 text-muted">
+                    Save your project to keep the generated preview on this
+                    browser.
+                  </p>
+                </div>
+              )}
+
+              {/* Error state */}
+              {error && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 p-4"
+                >
+                  <p className="text-sm font-medium text-red-700">
+                    Generation failed
+                  </p>
+
+                  <p className="mt-2 text-xs leading-5 text-red-600">{error}</p>
+                </div>
+              )}
+            </>
           )}
-
-          {/* Success state */}
-          {status === "completed" && !error && (
-            <div
-              role="status"
-              className="rounded-xl border border-primary/20 bg-primary/5 p-4"
-            >
-              <p className="text-sm font-semibold text-primary">
-                ✓ Mock preview ready
-              </p>
-
-              <p className="mt-2 text-xs leading-5 text-muted">
-                Save your project to keep the generated preview on this browser.
-              </p>
-            </div>
-          )}
-
-          {/* Error state */}
-          {error && (
-            <div
-              role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 p-4"
-            >
-              <p className="text-sm font-medium text-red-700">
-                Generation failed
-              </p>
-
-              <p className="mt-2 text-xs leading-5 text-red-600">{error}</p>
-            </div>
-          )}
-
           {/* Generate and retry controls */}
           {!isGenerating && (
             <>
-              <button
-                type="button"
-                onClick={handleGenerate}
-                className="h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover"
-              >
-                {error
-                  ? "Try again"
-                  : generatedMedia.length > 0
-                    ? "New mock preview"
-                    : "Try mock preview"}
-              </button>
+              {availability === "offline" && (
+                <button
+                  type="button"
+                  onClick={handleGenerate}
+                  className="h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover"
+                >
+                  {error
+                    ? "Try again"
+                    : generatedMedia.length > 0
+                      ? "New mock preview"
+                      : "Try mock preview"}
+                </button>
+              )}
 
               <button
                 type="button"
