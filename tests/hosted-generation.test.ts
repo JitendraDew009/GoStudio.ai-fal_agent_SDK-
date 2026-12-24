@@ -27,12 +27,12 @@ const hosted = {
   FAL_AGENT_MODE: "live",
 };
 
-test("Vercel requires the full paid configuration, keeps Agent off, and checks the origin", async () => {
+test("Vercel requires full durable configuration before enabling generation or Agent chat", async () => {
   const before = process.env;
   try {
     process.env = { ...before, ...hosted };
     assert.equal(capabilities().liveGeneration, true);
-    assert.equal(capabilities().liveChat, false);
+    assert.equal(capabilities().liveChat, true);
     assert.equal(capabilities().offlinePreview, false);
     assert.throws(() => validateImageExecutionPermission(false), /approval/);
     assert.doesNotThrow(() => validateImageExecutionPermission(true));
@@ -73,15 +73,30 @@ test("Vercel requires the full paid configuration, keeps Agent off, and checks t
       "STUDIO_SUPABASE_URL",
       "STUDIO_SUPABASE_SECRET_KEY",
       "STUDIO_ORIGIN",
-      "STUDIO_DAILY_LIMIT",
       "DEMO_AUTH_SESSION_SECRET",
-      "FAL_GENERATION_ENABLED",
-      "FAL_DIRECT_EDIT_ENABLED",
       "STUDIO_OFFLINE",
     ] as const) {
       delete process.env[variable];
       assert.equal(capabilities().liveGeneration, false, variable);
+      assert.equal(capabilities().liveChat, false, variable);
       assert.throws(() => validateImageExecutionPermission(true), variable);
+      process.env[variable] = hosted[variable];
+    }
+    for (const variable of [
+      "STUDIO_DAILY_LIMIT",
+      "FAL_GENERATION_ENABLED",
+      "FAL_DIRECT_EDIT_ENABLED",
+    ] as const) {
+      delete process.env[variable];
+      assert.equal(capabilities().liveGeneration, false, variable);
+      assert.equal(capabilities().liveChat, true, variable);
+      assert.throws(() => validateImageExecutionPermission(true), variable);
+      process.env[variable] = hosted[variable];
+    }
+    for (const variable of ["STUDIO_ALLOW_AGENT", "FAL_AGENT_MODE"] as const) {
+      delete process.env[variable];
+      assert.equal(capabilities().liveChat, false, variable);
+      assert.equal(capabilities().liveGeneration, true, variable);
       process.env[variable] = hosted[variable];
     }
     process.env.STUDIO_SUPABASE_URL =
@@ -106,7 +121,7 @@ test("hosted adapter never retries or falls back when the database is unavailabl
     key: hosted.STUDIO_SUPABASE_SECRET_KEY,
   });
   await assert.rejects(
-    ledger.reserve(randomUUID(), randomUUID(), "a".repeat(64), 5),
+    ledger.reserve(randomUUID(), randomUUID(), "a".repeat(64), 5, true),
     /storage/,
   );
   assert.equal(fetchMock.mock.callCount(), 1);
@@ -139,7 +154,7 @@ test(
     const ids = owners.map(() => randomUUID());
     const claims = await Promise.all(
       owners.map((owner, i) =>
-        (i % 2 ? b : a).reserve(owner, ids[i], fingerprint, 1),
+        (i % 2 ? b : a).reserve(owner, ids[i], fingerprint, 1, true),
       ),
     );
     assert.equal(claims.filter((c) => c.lease).length, 1);
@@ -150,33 +165,33 @@ test(
     await a.submitting(lease);
     await b.abandon(lease);
     assert.match(
-      (await b.reserve(owner, id, fingerprint, 1)).error!,
+      (await b.reserve(owner, id, fingerprint, 1, true)).error!,
       /unconfirmed/i,
     );
     assert.match(
-      (await b.reserve(owner, id, "b".repeat(64), 1)).error!,
+      (await b.reserve(owner, id, "b".repeat(64), 1, true)).error!,
       /does not match/i,
     );
     const request = randomUUID();
     await a.accept(lease, request);
     assert.equal(
-      (await b.reserve(owner, id, fingerprint, 1)).requestId,
+      (await b.reserve(owner, id, fingerprint, 1, true)).requestId,
       request,
     );
     assert.equal(await b.owns(owners[(i + 1) % 3], request), false);
     assert.equal(await b.owns(owner, request), true);
     await b.finish(owner, request, "completed");
     assert.match(
-      (await a.reserve(owner, randomUUID(), fingerprint, 1)).error!,
+      (await a.reserve(owner, randomUUID(), fingerprint, 1, true)).error!,
       /daily/i,
     );
-    const failure = await a.reserve(owner, randomUUID(), fingerprint, 2);
+    const failure = await a.reserve(owner, randomUUID(), fingerprint, 2, true);
     assert.ok(failure.lease);
     await a.submitting(failure.lease);
     const failedRequest = randomUUID();
     await a.accept(failure.lease, failedRequest);
     await b.finish(owner, failedRequest, "failed");
-    const next = await b.reserve(owner, randomUUID(), fingerprint, 3);
+    const next = await b.reserve(owner, randomUUID(), fingerprint, 3, true);
     assert.ok(next.lease);
     await b.abandon(next.lease);
   },

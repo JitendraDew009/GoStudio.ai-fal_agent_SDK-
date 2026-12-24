@@ -14,6 +14,10 @@ export type GeneratedMedia = {
   // Remote media URL, when available
   url?: string;
 
+  // Private Supabase Storage object path, never a signed URL.
+  storagePath?: string;
+  storageSize?: number;
+
   // Persistent local media
   blob?: Blob;
 

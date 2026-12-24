@@ -10,9 +10,11 @@ import type { CreativeBrief, VisualStyle } from "@/types/creative";
 import { isBriefComplete } from "@/lib/clarification";
 import { buildGenerationPrompt } from "@/lib/promptBuilder";
 import { getFalAgent } from "@/lib/falClient";
+import { buildFalChatRequest } from "@/lib/falChatRequest";
 import { createFalConversation } from "@/lib/falConversation";
 import { uploadProductImage } from "@/lib/falStorage";
 import { requireDemoAuth } from "@/lib/demoAuth";
+import { projectStorageReady } from "@/lib/supabaseProjectStore";
 
 const styles: VisualStyle[] = ["Premium", "Minimal", "Lifestyle"];
 
@@ -181,7 +183,16 @@ export async function POST(request: Request) {
         mock: true,
       });
     }
-    // Development-only live access
+    if (
+      process.env.VERCEL === "1" &&
+      !(await projectStorageReady())
+    )
+      return Response.json(
+        { error: "Durable project storage is unavailable. Live chat is paused." },
+        { status: 503 },
+      );
+
+    // Live Agent access is limited to the configured same-origin app.
     if (!trustedOrigin(request)) {
       return Response.json(
         {
@@ -261,28 +272,18 @@ export async function POST(request: Request) {
 
       // Send image and message to fal Agent
       const response = await agent.run(
-        {
-          conversation: conversation.id,
-          input: [
-            {
-              role: "user",
-              content: [
-                {
-                  type: "input_text",
-                  text: instructions,
-                },
-                {
-                  type: "input_image",
-                  image_url: uploadedImage.url,
-                },
-                ...visualInputs,
-              ],
-            },
-          ],
-        },
-        {
-          timeoutMs: 60000,
-        },
+        buildFalChatRequest(conversation.id, [
+          {
+            type: "input_text",
+            text: instructions,
+          },
+          {
+            type: "input_image",
+            image_url: uploadedImage.url,
+          },
+          ...visualInputs,
+        ]),
+        { timeoutMs: 50000 },
       );
 
       // Handle agent failure

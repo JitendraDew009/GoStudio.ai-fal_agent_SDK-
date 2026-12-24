@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { Reservation } from "./generationLedger";
 export function ledgerPath() {
   const dir = process.env.STUDIO_DATA_DIR || join(homedir(), ".product-studio");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -13,9 +14,25 @@ export class JobLedger {
   constructor(path: string) {
     this.db = new DatabaseSync(path);
     this.db.exec(`PRAGMA busy_timeout=5000;
- CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,owner TEXT NOT NULL,fingerprint TEXT NOT NULL,phase TEXT NOT NULL,lease TEXT NOT NULL,started INTEGER NOT NULL,request TEXT UNIQUE);
+ CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,owner TEXT NOT NULL,fingerprint TEXT NOT NULL,phase TEXT NOT NULL,lease TEXT NOT NULL,started INTEGER NOT NULL,request TEXT UNIQUE,approved INTEGER NOT NULL DEFAULT 1 CHECK(approved=1),usage_count INTEGER NOT NULL DEFAULT 1 CHECK(usage_count>=0));
  CREATE UNIQUE INDEX IF NOT EXISTS active_owner ON jobs(owner) WHERE phase IN ('upload','submitting','queued');
  CREATE INDEX IF NOT EXISTS daily ON jobs(started);`);
+    if (
+      !this.db
+        .prepare("SELECT name FROM pragma_table_info('jobs') WHERE name=?")
+        .get("approved")
+    )
+      this.db.exec(
+        "ALTER TABLE jobs ADD COLUMN approved INTEGER NOT NULL DEFAULT 1 CHECK(approved=1)",
+      );
+    if (
+      !this.db
+        .prepare("SELECT name FROM pragma_table_info('jobs') WHERE name=?")
+        .get("usage_count")
+    )
+      this.db.exec(
+        "ALTER TABLE jobs ADD COLUMN usage_count INTEGER NOT NULL DEFAULT 1 CHECK(usage_count>=0)",
+      );
   }
   close() {
     this.db.close();
@@ -25,8 +42,11 @@ export class JobLedger {
     id: string,
     fingerprint: string,
     limit: number,
+    approved: boolean,
     now = Date.now(),
-  ) {
+  ): Reservation {
+    if (approved !== true)
+      return { error: "User approval is required before generation." };
     const db = this.db;
     db.exec("BEGIN IMMEDIATE");
     try {
@@ -54,7 +74,7 @@ export class JobLedger {
           return { error: "An edit is still pending. Resume that edit first." };
         const count = db
           .prepare(
-            "SELECT count(*) AS total FROM jobs WHERE started>=? OR phase IN ('submitting','queued')",
+            "SELECT coalesce(sum(usage_count), 0) AS total FROM jobs WHERE started>=? OR phase IN ('submitting','queued')",
           )
           .get(now - 86400000);
         if (
@@ -64,13 +84,9 @@ export class JobLedger {
         )
           return { error: "The daily generation limit has been reached." };
         const lease = crypto.randomUUID();
-        db.prepare("INSERT INTO jobs VALUES(?,?,?,'upload',?,?,NULL)").run(
-          id,
-          owner,
-          fingerprint,
-          lease,
-          now,
-        );
+        db.prepare(
+          "INSERT INTO jobs(id,owner,fingerprint,phase,lease,started,request,approved,usage_count) VALUES(?,?,?,'upload',?,?,NULL,1,1)",
+        ).run(id, owner, fingerprint, lease, now);
         return { lease };
       };
       const reservation = result();

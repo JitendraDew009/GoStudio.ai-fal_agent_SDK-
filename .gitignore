@@ -110,5 +110,7 @@ desktop.ini
 .tmp/
 
 # Internal project instructions and development documentation
-/AGENTS.md
 /docs/
+/AGENTS.md
+/ENGINEERING_STATUS.md
+/.github/copilot-instructions.md

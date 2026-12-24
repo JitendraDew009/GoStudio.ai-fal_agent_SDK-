@@ -22,7 +22,7 @@ export async function fetchGenerationResult(
   const response = await fetch(
     `/api/generate/status?requestId=${encodeURIComponent(id)}`,
     {
-      method: "GET",
+      method: "POST",
       cache: "no-store",
       signal,
     },

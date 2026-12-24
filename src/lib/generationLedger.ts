@@ -1,6 +1,6 @@
 import { hostedLedgerConfig } from "./hostedLedgerConfig";
 
-type Reservation = { error?: string; lease?: string; requestId?: string };
+export type Reservation = { error?: string; lease?: string; requestId?: string };
 type Awaitable<T> = T | Promise<T>;
 export interface GenerationLedger {
   reserve(
@@ -8,6 +8,7 @@ export interface GenerationLedger {
     id: string,
     fingerprint: string,
     limit: number,
+    approved: boolean,
   ): Awaitable<Reservation>;
   abandon(lease: string): Awaitable<void>;
   rejected(lease: string): Awaitable<void>;
@@ -28,7 +29,7 @@ export class HostedGenerationLedger implements GenerationLedger {
 
   private async call(
     action: string,
-    args: Record<string, string | number> = {},
+    args: Record<string, string | number | boolean> = {},
   ): Promise<unknown> {
     const { url, key } = this.config;
     const result = await fetch(url + "/rest/v1/rpc/studio_generation_ledger", {
@@ -50,12 +51,19 @@ export class HostedGenerationLedger implements GenerationLedger {
   async ready() {
     return (await this.call("ready")) === true;
   }
-  async reserve(owner: string, id: string, fingerprint: string, limit: number) {
+  async reserve(
+    owner: string,
+    id: string,
+    fingerprint: string,
+    limit: number,
+    approved: boolean,
+  ) {
     const result = (await this.call("reserve", {
       owner,
       id,
       fingerprint,
       limit,
+      approved,
     })) as Reservation | null;
     if (result && typeof result === "object") {
       if (typeof result.error === "string") return { error: result.error };

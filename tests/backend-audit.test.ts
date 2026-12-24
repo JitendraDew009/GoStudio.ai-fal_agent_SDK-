@@ -45,27 +45,27 @@ test("parallel clients, restart, terminal jobs and budget", (t) => {
     b.close();
     rmSync(dir, { recursive: true, force: true });
   });
-  const first = a.reserve("a", "1", "edit", 2);
+  const first = a.reserve("a", "1", "edit", 2, true);
   assert.ok(first.lease);
-  assert.ok(b.reserve("a", "2", "another", 2).error);
-  assert.ok(b.reserve("b", "1", "edit", 2).error);
+  assert.ok(b.reserve("a", "2", "another", 2, true).error);
+  assert.ok(b.reserve("b", "1", "edit", 2, true).error);
   a.submitting(first.lease);
-  assert.ok(b.reserve("a", "1", "edit", 2).error);
+  assert.ok(b.reserve("a", "1", "edit", 2, true).error);
   a.accept(first.lease, "request");
   a.close();
   const restored = new JobLedger(file);
   try {
-    assert.equal(restored.reserve("a", "1", "edit", 2).requestId, "request");
-    assert.ok(restored.reserve("a", "1", "changed", 2).error);
+    assert.equal(restored.reserve("a", "1", "edit", 2, true).requestId, "request");
+    assert.ok(restored.reserve("a", "1", "changed", 2, true).error);
     assert.equal(restored.owns("b", "request"), false);
     restored.finish("a", "request", "completed");
     assert.equal(restored.owns("a", "request"), true);
-    const next = b.reserve("a", "2", "another", 2);
+    const next = b.reserve("a", "2", "another", 2, true);
     assert.ok(next.lease);
     b.submitting(next.lease);
     b.accept(next.lease, "r2");
     b.finish("a", "r2", "failed");
-    assert.ok(restored.reserve("a", "3", "new", 2).error);
+    assert.ok(restored.reserve("a", "3", "new", 2, true).error);
   } finally {
     restored.close();
   }
@@ -73,34 +73,76 @@ test("parallel clients, restart, terminal jobs and budget", (t) => {
 test("a definite rejection releases its lease but cannot erase accepted work", () => {
   const db = new JobLedger(":memory:");
   try {
-    const first = db.reserve("a", "operation", "text", 1);
+    const first = db.reserve("a", "operation", "text", 1, true);
     assert.ok(first.lease);
     db.submitting(first.lease);
     db.rejected(first.lease);
-    const retry = db.reserve("a", "operation", "text", 1);
+    const retry = db.reserve("a", "operation", "text", 1, true);
     assert.ok(retry.lease);
     db.submitting(retry.lease);
     db.accept(retry.lease, "job");
     db.rejected(retry.lease);
-    assert.equal(db.reserve("a", "operation", "text", 1).requestId, "job");
+    assert.equal(db.reserve("a", "operation", "text", 1, true).requestId, "job");
   } finally {
     db.close();
+  }
+});
+test("unapproved work is not reserved and stored usage survives ledger restart", () => {
+  const dir = mkdtempSync(join(tmpdir(), "product-studio-approval-"));
+  const file = join(dir, "jobs.db");
+  const owner = "owner";
+  const operation = "operation";
+  const fingerprint = "approved-edit";
+  const first = new JobLedger(file);
+  try {
+    assert.match(
+      first.reserve(owner, operation, fingerprint, 1, false).error!,
+      /approval/i,
+    );
+    const reservation = first.reserve(
+      owner,
+      operation,
+      fingerprint,
+      1,
+      true,
+    );
+    assert.ok(reservation.lease);
+    first.submitting(reservation.lease!);
+    first.accept(reservation.lease!, "provider-request");
+    first.finish(owner, "provider-request", "completed");
+  } finally {
+    first.close();
+  }
+  const restored = new JobLedger(file);
+  try {
+    assert.equal(
+      restored.reserve(owner, operation, fingerprint, 1, true).requestId,
+      "provider-request",
+    );
+    assert.match(
+      restored.reserve(owner, "another-operation", "another-edit", 1, true)
+        .error!,
+      /daily/i,
+    );
+  } finally {
+    restored.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 test("abandoning an upload cannot release an uncertain submission", () => {
   const db = new JobLedger(":memory:");
   try {
-    const attempt = db.reserve("x", "a", "p", 2, 0);
+    const attempt = db.reserve("x", "a", "p", 2, true, 0);
     assert.ok(attempt.lease);
     db.abandon(attempt.lease);
-    const retry = db.reserve("x", "a", "p", 2, 1);
+    const retry = db.reserve("x", "a", "p", 2, true, 1);
     assert.ok(retry.lease);
-    const renewed = db.reserve("x", "a", "p", 2, 310000);
+    const renewed = db.reserve("x", "a", "p", 2, true, 310000);
     assert.ok(renewed.lease);
     assert.throws(() => db.submitting(retry.lease!));
     db.submitting(renewed.lease, 310000);
     db.abandon(renewed.lease);
-    assert.ok(db.reserve("x", "a", "p", 2, 999999).error);
+    assert.ok(db.reserve("x", "a", "p", 2, true, 999999).error);
   } finally {
     db.close();
   }
@@ -153,7 +195,7 @@ test("polling follows one request through queue, processing and an existing loca
         });
       }
       assert.equal(path, "/api/generate/status?requestId=sample");
-      assert.equal(options.method, "GET");
+      assert.equal(options.method, "POST");
       const status = statuses.shift();
       assert.ok(status);
       return Response.json({

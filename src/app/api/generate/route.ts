@@ -12,6 +12,7 @@ import { finalPrompt } from "@/lib/references";
 import { uploadProductImage } from "@/lib/falStorage";
 
 import { requireDemoAuth } from "@/lib/demoAuth";
+import { projectStorageReady } from "@/lib/supabaseProjectStore";
 const allowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
 
 const MAX_FILE_SIZE = 4_000_000;
@@ -216,6 +217,14 @@ export async function POST(request: Request) {
       { error: "Live generation unavailable." },
       { status: 403 },
     );
+  if (
+    process.env.VERCEL === "1" &&
+    !(await projectStorageReady())
+  )
+    return Response.json(
+      { error: "Durable project storage is unavailable. Generation is paused." },
+      { status: 503 },
+    );
   const { withGenerationLedger } = await import("@/lib/generationLedger");
   const owner = await getGenerationSession();
   if (!owner)
@@ -247,7 +256,7 @@ export async function POST(request: Request) {
   let reserved = false;
   try {
     const reservation = await withGenerationLedger((db) =>
-      db.reserve(owner, operationId, fingerprint, config.limit),
+      db.reserve(owner, operationId, fingerprint, config.limit, approved === "true"),
     );
     if (reservation.error)
       return Response.json({ error: reservation.error }, { status: 409 });

@@ -6,6 +6,7 @@ export type ConversationMessage = {
   role: "user" | "assistant";
   content: string;
   references?: File[];
+  referenceStoragePaths?: string[];
   createdAt: string;
 
   // Optional fal response reference
@@ -16,6 +17,7 @@ export type Conversation = {
   draft?: string;
   useOriginal?: boolean;
   draftReferences?: File[];
+  draftReferenceStoragePaths?: string[];
   sample?: boolean;
   // Local project identity
   id: string;
@@ -26,6 +28,7 @@ export type Conversation = {
 
   // Original product image
   productImage: File;
+  productImageStoragePath?: string;
 
   // Conversation history
   messages: ConversationMessage[];
