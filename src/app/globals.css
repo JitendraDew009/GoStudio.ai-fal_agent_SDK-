@@ -147,6 +147,17 @@ summary,
   }
 }
 
+html[data-motion="reduce"] {
+  scroll-behavior: auto !important;
+}
+
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
