@@ -7,6 +7,7 @@ import {
   loadCloudConversations,
   saveCloudConversation,
 } from "../src/lib/projectPersistenceApi";
+import { isPersistedConversation } from "../src/lib/persistedProjectValidation";
 
 function sampleConversation(): Conversation {
   const now = new Date().toISOString();
@@ -94,6 +95,92 @@ test("cloud save uploads every image before committing path-only project metadat
     stored.messages[0].references?.[0].path,
     saved.messages[0].referenceStoragePaths?.[0],
   );
+});
+
+test("cloud save persists instruction overrides without replacing older versions", async (t) => {
+  const conversation = sampleConversation();
+  conversation.messages = [];
+  conversation.instructionOverrides = {
+    originalPrompt: "Updated creative prompt",
+    refinements: ["Remove the extra prop."],
+  };
+  conversation.generatedMedia[0].context = {
+    messageIds: [],
+    brief: {
+      prompt: "Original creative prompt",
+      platform: "Instagram",
+      style: "Minimal",
+      preserveProduct: true,
+    },
+    instructionOverrides: {
+      originalPrompt: "First-version prompt",
+      refinements: [],
+    },
+  };
+  conversation.generatedMedia.push({
+    id: randomUUID(),
+    type: "image",
+    provider: "mock",
+    blob: new Blob([new Uint8Array([0x01, 0x02])], {
+      type: "image/png",
+    }),
+    mimeType: "image/png",
+    fileName: "version-2.png",
+    createdAt: new Date().toISOString(),
+    context: {
+      messageIds: [],
+      brief: {
+        prompt: "Original creative prompt",
+        platform: "Instagram",
+        style: "Minimal",
+        preserveProduct: true,
+      },
+      instructionOverrides: conversation.instructionOverrides,
+    },
+  });
+  let uploadCount = 0;
+  const stored: { value?: PersistedConversation } = {};
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: URL | RequestInfo, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/health")
+        return Response.json({ projectPersistence: "supabase" });
+      if (url === "/api/projects/assets") {
+        uploadCount++;
+        return Response.json({
+          path: `owner/${conversation.id}/${uploadCount}.png`,
+        });
+      }
+      if (url === "/api/projects" && init?.method === "PUT") {
+        stored.value = JSON.parse(String(init.body)) as PersistedConversation;
+        return Response.json({ success: true });
+      }
+      assert.fail(`Unexpected fetch: ${url}`);
+    },
+  );
+
+  const saved = await saveCloudConversation(conversation);
+
+  assert.equal(uploadCount, 3);
+  assert.deepEqual(
+    saved.generatedMedia.map((media) => media.id),
+    conversation.generatedMedia.map((media) => media.id),
+  );
+  assert.deepEqual(
+    saved.generatedMedia[0].context?.instructionOverrides,
+    conversation.generatedMedia[0].context?.instructionOverrides,
+  );
+  assert.deepEqual(
+    stored.value?.instructionOverrides,
+    conversation.instructionOverrides,
+  );
+  assert.deepEqual(
+    stored.value?.generatedMedia[1].context?.instructionOverrides,
+    conversation.instructionOverrides,
+  );
+  assert.equal(isPersistedConversation(stored.value), true);
 });
 
 test("same-account cloud restore downloads source, version and chat attachment blobs", async (t) => {

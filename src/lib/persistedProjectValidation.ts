@@ -51,6 +51,21 @@ function storedMessage(value: unknown) {
   );
 }
 
+function instructionOverrides(value: unknown): boolean {
+  return (
+    record(value) &&
+    typeof value.originalPrompt === "string" &&
+    value.originalPrompt.trim().length > 0 &&
+    value.originalPrompt.length <= 10000 &&
+    Array.isArray(value.refinements) &&
+    value.refinements.length <= 500 &&
+    value.refinements.every(
+      (instruction) =>
+        typeof instruction === "string" && instruction.length <= 10000,
+    )
+  );
+}
+
 function storedMedia(value: unknown) {
   return (
     record(value) &&
@@ -64,6 +79,11 @@ function storedMedia(value: unknown) {
     (value.fileName === undefined || typeof value.fileName === "string") &&
     (value.mimeType === undefined ||
       (typeof value.mimeType === "string" && imageTypes.has(value.mimeType))) &&
+    (value.context === undefined ||
+      (record(value.context) &&
+        (value.context.instructionOverrides === undefined ||
+          value.context.instructionOverrides === null ||
+          instructionOverrides(value.context.instructionOverrides)))) &&
     !("url" in value) &&
     !("blob" in value)
   );
@@ -90,6 +110,9 @@ export function isPersistedConversation(
     return false;
   return (
     hasNoUrlFields(value) &&
+    (value.instructionOverrides === undefined ||
+      value.instructionOverrides === null ||
+      instructionOverrides(value.instructionOverrides)) &&
     (value.draftReferences === undefined ||
       (Array.isArray(value.draftReferences) &&
         value.draftReferences.length <= 3 &&

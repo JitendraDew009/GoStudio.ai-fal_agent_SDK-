@@ -1,5 +1,10 @@
 import { ratioFor, campaignName } from "./campaign";
-import type { CreativeBrief, Platform, VisualStyle } from "../types/creative";
+import type {
+  CreativeBrief,
+  InstructionOverrides,
+  Platform,
+  VisualStyle,
+} from "../types/creative";
 
 import type { ConversationMessage } from "../types/conversation";
 
@@ -115,4 +120,22 @@ export function buildGenerationPrompt(
   );
 
   return instructions.join("\n\n");
+}
+
+export function buildDraftGenerationPrompt(
+  brief: CreativeBrief,
+  refinements: string[],
+  overrides?: InstructionOverrides | null,
+): string {
+  return buildGenerationPrompt(
+    overrides ? { ...brief, prompt: overrides.originalPrompt } : brief,
+    overrides?.refinements ?? refinements,
+  );
+}
+
+export function removeInstructionRefinement(
+  refinements: string[],
+  index: number,
+): string[] {
+  return refinements.filter((_, itemIndex) => itemIndex !== index);
 }

@@ -209,6 +209,7 @@ async function durableConversation(
     ),
     brief: durable.brief,
     generationPrompt: durable.generationPrompt,
+    instructionOverrides: durable.instructionOverrides,
     selectedGenerationId: durable.selectedGenerationId,
     generatedMedia: durable.generatedMedia.map(({ blob, url, storagePath, storageSize, ...media }) => {
       void blob;

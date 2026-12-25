@@ -21,7 +21,7 @@ export function restoreVersion(
   versions: GeneratedMedia[],
   version: GeneratedMedia,
 ) {
-  if (!version.context) return {};
+  if (!version.context) return { instructionOverrides: null };
   const relevant = activeMessages(messages, versions, version.id);
   const brief = resolveBrief(version.context.brief, relevant);
   return {
@@ -31,5 +31,6 @@ export function restoreVersion(
     },
     references: relevant.findLast((m) => m.role === "user")?.references ?? [],
     confirmed: false,
+    instructionOverrides: version.context.instructionOverrides ?? null,
   };
 }

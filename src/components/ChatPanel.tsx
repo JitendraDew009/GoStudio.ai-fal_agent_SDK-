@@ -22,7 +22,10 @@ import type { ConversationMessage } from "@/types/conversation";
 import CampaignControls from "./studio/CampaignControls";
 import { resolveBrief } from "@/lib/resolveBrief";
 import { finalPrompt } from "@/lib/references";
-import { buildGenerationPrompt, extractRefinements } from "@/lib/promptBuilder";
+import {
+  buildDraftGenerationPrompt,
+  extractRefinements,
+} from "@/lib/promptBuilder";
 import { isBriefComplete } from "@/lib/clarification";
 import { MAX_REFERENCES } from "@/lib/references";
 import MessageReferences from "./studio/MessageReferences";
@@ -85,7 +88,7 @@ export default function ChatPanel({
     setPreparing,
     confirming,
   } = usePreview();
-  const { references, falConversationId } = current;
+  const { references, falConversationId, instructionOverrides } = current;
   const chosen = !current.useOriginal
     ? generatedMedia[selectedIndex]?.blob
     : undefined;
@@ -205,7 +208,13 @@ export default function ChatPanel({
       },
       nextMessages,
     );
-    const estimated = buildGenerationPrompt(
+    const nextOverrides = instructionOverrides
+      ? {
+          originalPrompt: instructionOverrides.originalPrompt,
+          refinements: [...instructionOverrides.refinements, trimmedMessage],
+        }
+      : null;
+    const estimated = buildDraftGenerationPrompt(
       {
         ...briefState,
         platform: briefState.platform ?? "Instagram",
@@ -214,6 +223,7 @@ export default function ChatPanel({
       extractRefinements(
         activeMessages(nextMessages, generatedMedia, selectedMediaId),
       ),
+      nextOverrides,
     );
     const length = finalPrompt(estimated, references.length).length;
     if (length > 10000) {
@@ -283,6 +293,7 @@ export default function ChatPanel({
       edit({
         messages: [...messages, userMessage, assistantMessage],
         briefState,
+        instructionOverrides: nextOverrides,
         confirmed: current.confirmed && isBriefComplete(briefState),
         falConversationId:
           typeof data.conversationId === "string" && data.conversationId.trim()

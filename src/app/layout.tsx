@@ -28,7 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("product-studio-theme");var d=t==="light"?"light":t==="system"?(matchMedia("(prefers-color-scheme:light)").matches?"light":"dark"):"dark";document.documentElement.dataset.theme=d;document.documentElement.dataset.motion=localStorage.getItem("studio-motion")==="reduce"?"reduce":"auto";}catch(e){document.documentElement.dataset.theme="dark";}}())`,
+            __html: `(function(){try{var t=localStorage.getItem("product-studio-theme");var d=t==="light"?"light":t==="system"?(matchMedia("(prefers-color-scheme:light)").matches?"light":"dark"):"dark";document.documentElement.dataset.theme=d;}catch(e){document.documentElement.dataset.theme="dark";}}())`,
           }}
         />
       </head>

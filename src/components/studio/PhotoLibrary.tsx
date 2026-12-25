@@ -2,6 +2,10 @@
 import { useState, useEffect, useRef, type RefObject } from "react";
 import { getDatabase } from "@/lib/database";
 import { getAllConversations } from "@/lib/conversationService";
+import {
+  getHiddenLibraryTileIds,
+  hideLibraryTile,
+} from "@/lib/libraryVisibility";
 import { prepareReference } from "./prepareReference";
 import Icon from "../ui/Icon";
 
@@ -18,8 +22,8 @@ function Tile({
   onUse,
   onAttach,
   dragRef,
-  remove,
-}: Omit<Props, "onClose"> & { photo: Photo; remove: () => void }) {
+  onRemove,
+}: Omit<Props, "onClose"> & { photo: Photo; onRemove: () => void }) {
   const { file, title, upload } = photo;
   const img = useRef<HTMLImageElement>(null);
   const link = useRef<HTMLAnchorElement>(null);
@@ -82,23 +86,35 @@ function Tile({
           >
             <Icon name="download" size={17} />
           </a>
-          {upload && (
-            <button
-              aria-label={"Remove " + title}
-              onClick={() => setConfirm(!confirm)}
-              className="rounded-lg p-2 text-muted hover:text-danger"
-            >
-              <Icon name="trash" size={16} />
-            </button>
-          )}
+          <button
+            type="button"
+            aria-label={(upload ? "Remove " : "Remove from Library: ") + title}
+            onClick={() => setConfirm(!confirm)}
+            className="rounded-lg p-2 text-muted transition hover:bg-danger/10 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <Icon name="trash" size={16} />
+          </button>
         </div>
         {confirm && (
-          <div className="mt-2 text-sm">
-            Remove from Library?
-            <div className="mt-1 flex gap-3">
-              <button onClick={() => setConfirm(false)}>Cancel</button>
-              <button onClick={remove} className="text-danger">
-                Remove
+          <div className="mt-2 rounded-lg border border-border bg-background p-3 text-sm">
+            <p>
+              {upload
+                ? "Remove this uploaded photo from your Library?"
+                : "Remove this tile from your Library? This does not delete the project, generated version, or Supabase asset."}
+            </p>
+            <div className="mt-2 flex justify-end gap-3">
+              <button type="button" onClick={() => setConfirm(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onRemove();
+                  setConfirm(false);
+                }}
+                className="font-medium text-danger"
+              >
+                {upload ? "Remove" : "Remove from Library"}
               </button>
             </div>
           </div>
@@ -115,6 +131,7 @@ export default function PhotoLibrary({ onClose, ...props }: Props) {
   useEffect(() => {
     let active = true;
     async function load() {
+      const hidden = getHiddenLibraryTileIds(window.localStorage);
       const db = await getDatabase();
       try {
         const uploads = await db.getAll("photos");
@@ -153,7 +170,7 @@ export default function PhotoLibrary({ onClose, ...props }: Props) {
             });
           }
         }
-        if (active) setPhotos(items);
+        if (active) setPhotos(items.filter((item) => !hidden.has(item.id)));
       } finally {
         db.close();
       }
@@ -199,15 +216,19 @@ export default function PhotoLibrary({ onClose, ...props }: Props) {
       setBusy(false);
     }
   }
-  async function remove(id: string) {
+  async function remove(photo: Photo) {
     try {
-      const db = await getDatabase();
-      try {
-        await db.delete("photos", id);
-        setPhotos((items) => items.filter((p) => p.id !== id));
-      } finally {
-        db.close();
+      if (photo.upload) {
+        const db = await getDatabase();
+        try {
+          await db.delete("photos", photo.id);
+        } finally {
+          db.close();
+        }
+      } else {
+        hideLibraryTile(photo.id, window.localStorage);
       }
+      setPhotos((items) => items.filter((item) => item.id !== photo.id));
     } catch {
       setError("Unable to remove the photo.");
     }
@@ -286,7 +307,7 @@ export default function PhotoLibrary({ onClose, ...props }: Props) {
                     key={photo.id}
                     photo={photo}
                     {...props}
-                    remove={() => void remove(photo.id)}
+                    onRemove={() => void remove(photo)}
                   />
                 ))}
               </div>

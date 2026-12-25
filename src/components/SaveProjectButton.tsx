@@ -23,10 +23,8 @@ export default function SaveProjectButton() {
       </button>
       {saved && (
         <p className="mt-2 text-center text-xs text-muted">
-          Saved on this browser
-          {generatedMedia.length
-            ? " · " + generatedMedia.length + " versions"
-            : ""}
+          Project saved · {generatedMedia.length}{" "}
+          {generatedMedia.length === 1 ? "version" : "versions"}
         </p>
       )}
       {label === "Retry save" && (

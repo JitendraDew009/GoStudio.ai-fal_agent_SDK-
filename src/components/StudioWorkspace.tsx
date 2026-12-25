@@ -37,28 +37,17 @@ const MAX_IMAGE_SIZE = 4_000_000;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export default function StudioWorkspace() {
-  const { previewUrl, activeProject, selectedFile } = useProject();
-  const [preset, setPreset] = useState("");
+  const { previewUrl } = useProject();
   return (
     <PreviewProvider
       key={previewUrl}
-      initialPrompt={
-        !activeProject && preset && selectedFile?.type.startsWith("image/")
-          ? "Create a " + preset + " for this product."
-          : ""
-      }
+      initialPrompt=""
     >
-      <Workspace preset={preset} setPreset={setPreset} />
+      <Workspace />
     </PreviewProvider>
   );
 }
-function Workspace({
-  preset,
-  setPreset,
-}: {
-  preset: string;
-  setPreset: (p: string) => void;
-}) {
+function Workspace() {
   const {
     autosave: { save, projectId, label, title: projectTitle },
   } = usePreview();
@@ -163,7 +152,6 @@ function Workspace({
 
     setError("");
     if (await save()) {
-      setPreset("");
       selectProduct(file);
     }
   }
@@ -178,7 +166,6 @@ function Workspace({
   async function leaveEditor(discard = false) {
     if (!discard && !(await save())) return;
     setMobileMode("studio");
-    setPreset("");
     clearProject();
     setError("");
   }
@@ -318,26 +305,6 @@ function Workspace({
                       onOpen={openProject}
                       onViewAll={() => void openHistory()}
                     />
-                  </div>
-                  <div className="preset-row">
-                    {[
-                      "Premium studio",
-                      "Instagram campaign",
-                      "Minimal listing",
-                    ].map((item, i) => (
-                      <button
-                        key={item}
-                        aria-pressed={preset === item}
-                        onClick={() => setPreset(preset === item ? "" : item)}
-                      >
-                        <Icon
-                          name={
-                            i === 0 ? "sparkles" : i === 1 ? "image" : "grid"
-                          }
-                        />
-                        {item}
-                      </button>
-                    ))}
                   </div>
                   <div className="mt-6 flex flex-wrap justify-center gap-5">
                     <button

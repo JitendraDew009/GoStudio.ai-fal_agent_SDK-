@@ -3,7 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useProject } from "./ProjectContext";
 import type { useEdits } from "./useEdits";
 import { saveConversation } from "@/lib/conversationService";
-import { buildGenerationPrompt, extractRefinements } from "@/lib/promptBuilder";
+import {
+  buildDraftGenerationPrompt,
+  extractRefinements,
+} from "@/lib/promptBuilder";
 import { isBriefComplete } from "@/lib/clarification";
 import { resolveBrief } from "@/lib/resolveBrief";
 import type { Conversation } from "@/types/conversation";
@@ -30,6 +33,7 @@ export function useAutosave(
       selectedMediaId,
       references,
       falConversationId,
+      instructionOverrides,
     } = current;
     const video = selectedFile.type.startsWith("video/");
     const brief =
@@ -42,11 +46,12 @@ export function useAutosave(
           .map((m, i) => i + 1 + ". " + m.content)
           .join("\n") || null
       : confirmed && brief && isBriefComplete(brief)
-        ? buildGenerationPrompt(
+        ? buildDraftGenerationPrompt(
             brief,
             extractRefinements(
               activeMessages(messages, generatedMedia, selectedMediaId),
             ),
+            instructionOverrides,
           )
         : null;
     return {
@@ -64,6 +69,7 @@ export function useAutosave(
       messages,
       brief,
       generationPrompt,
+      instructionOverrides,
       falConversationId,
       draft: message,
       draftReferences: references,

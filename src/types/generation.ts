@@ -6,7 +6,11 @@ export type MediaProvider = "mock" | "fal";
 
 // Generated media information
 export type GeneratedMedia = {
-  context?: { messageIds: string[]; brief: import("./creative").CreativeBrief };
+  context?: {
+    messageIds: string[];
+    brief: import("./creative").CreativeBrief;
+    instructionOverrides?: import("./creative").InstructionOverrides | null;
+  };
   platform?: import("./creative").Platform;
   ratio?: import("../lib/campaign").Ratio;
   id: string;

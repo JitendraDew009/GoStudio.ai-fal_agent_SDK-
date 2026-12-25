@@ -11,6 +11,11 @@ export type CreativeBrief = {
   preserveProduct: boolean;
 };
 
+export type InstructionOverrides = {
+  originalPrompt: string;
+  refinements: string[];
+};
+
 export type ClarificationQuestion = {
   id: "platform" | "style";
   question: string;

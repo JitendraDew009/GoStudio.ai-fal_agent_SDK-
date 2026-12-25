@@ -28,7 +28,6 @@ const options = [
 export default function Appearance() {
   const ref = useRef<HTMLDialogElement>(null);
   const [theme, setTheme] = useState("dark");
-  const [reduce, setReduce] = useState(false);
   useEffect(() => {
     const query = matchMedia("(prefers-color-scheme: light)");
     const apply = () => {
@@ -36,9 +35,6 @@ export default function Appearance() {
       setTheme(choice);
       document.documentElement.dataset.theme =
         choice === "system" ? (query.matches ? "light" : "dark") : choice;
-      const motion = localStorage.getItem("studio-motion") === "reduce";
-      document.documentElement.dataset.motion = motion ? "reduce" : "auto";
-      setReduce(motion);
     };
     apply();
     query.addEventListener("change", apply);
@@ -117,40 +113,6 @@ export default function Appearance() {
             </label>
           ))}
         </fieldset>
-        <label className="mt-5 flex cursor-pointer items-center gap-3 border-t border-border px-1 pt-5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-elevated">
-            <Icon name="motion" size={22} />
-          </span>
-          <span className="flex-1">
-            <span className="block font-semibold">Reduce motion</span>
-            <span
-              id="motion-description"
-              className="block text-xs sm:text-sm leading-5 text-muted"
-            >
-              Turn off interface animations.
-            </span>
-          </span>
-          <input
-            type="checkbox"
-            role="switch"
-            aria-label="Reduce motion"
-            aria-describedby="motion-description"
-            className="peer sr-only"
-            checked={reduce}
-            onChange={(e) => {
-              const value = e.target.checked ? "reduce" : "auto";
-              localStorage.setItem("studio-motion", value);
-              document.documentElement.dataset.motion = value;
-              setReduce(e.target.checked);
-            }}
-          />
-          <span
-            aria-hidden="true"
-            className="flex h-6 w-11 shrink-0 items-center rounded-full bg-muted/50 p-[3px] transition peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 peer-checked:[&>span]:translate-x-5"
-          >
-            <span className="size-[18px] rounded-full bg-white shadow-sm transition-transform" />
-          </span>
-        </label>
       </dialog>
     </>
   );

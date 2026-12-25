@@ -1,6 +1,10 @@
 import { useState, useCallback } from "react";
 import type { Conversation, ConversationMessage } from "@/types/conversation";
-import { initialCreativeBrief, type CreativeBrief } from "@/types/creative";
+import {
+  initialCreativeBrief,
+  type CreativeBrief,
+  type InstructionOverrides,
+} from "@/types/creative";
 
 type Snapshot = {
   title: string;
@@ -8,6 +12,7 @@ type Snapshot = {
   messages: ConversationMessage[];
   references: File[];
   briefState: CreativeBrief;
+  instructionOverrides: InstructionOverrides | null;
   confirmed: boolean;
   selectedMediaId: string | null;
   falConversationId: string | null;
@@ -19,6 +24,7 @@ export function useEdits(
   initialId: string | null,
   generating: boolean,
 ) {
+  const [revision, setRevision] = useState(0);
   const [pending, setPending] = useState<ConversationMessage | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -34,6 +40,7 @@ export function useEdits(
         project?.messages.findLast((m) => m.role === "user")?.references ??
         [],
       briefState: project?.brief ?? initialCreativeBrief,
+      instructionOverrides: project?.instructionOverrides ?? null,
       confirmed: !!project?.generationPrompt,
       selectedMediaId: initialId,
       falConversationId: project?.falConversationId ?? null,
@@ -41,6 +48,7 @@ export function useEdits(
   }));
   const { past, current, future } = history;
   const edit = useCallback((patch: Partial<Snapshot>) => {
+    setRevision((value) => value + 1);
     setHistory((previous) => {
       const { current, past } = previous;
       if (
@@ -62,6 +70,7 @@ export function useEdits(
   function travel(direction: "undo" | "redo") {
     const target = direction === "undo" ? undo : redo;
     if (!target) return;
+    setRevision((value) => value + 1);
     // A remote thread cannot be rewound. Fork the next submission after an undo.
     const next =
       direction === "undo" &&
@@ -84,6 +93,7 @@ export function useEdits(
   }
   return {
     current,
+    approvalRevision: revision,
     edit,
     pending,
     setPending,

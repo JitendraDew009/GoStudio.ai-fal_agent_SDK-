@@ -8,6 +8,10 @@ import { dimensions, type Ratio } from "@/lib/campaign";
 import type { Platform } from "@/types/creative";
 import { usePreview } from "@/context/PreviewContext";
 import { submitGenerationRequest } from "@/lib/generationApi";
+import {
+  isApprovalCurrent,
+  type ApprovedGeneration,
+} from "@/lib/generationApproval";
 
 import type { GeneratedMedia } from "@/types/generation";
 
@@ -17,6 +21,10 @@ type GenerationApprovalProps = {
   references: File[];
   ratio: Ratio;
   platform: Platform | null;
+  onEditInstructions: () => void;
+  promptValid: boolean;
+  instructionsEditingDisabled: boolean;
+  approvalRevision: number;
 };
 
 // Create a local mock advertisement
@@ -98,6 +106,10 @@ export default function GenerationApproval({
   references,
   platform,
   ratio,
+  onEditInstructions,
+  promptValid,
+  instructionsEditingDisabled,
+  approvalRevision,
 }: GenerationApprovalProps) {
   const {
     status,
@@ -108,13 +120,7 @@ export default function GenerationApproval({
     cancelGeneration,
   } = usePreview();
 
-  const [approval, setApproval] = useState<{
-    prompt: string;
-    file: File;
-    references: File[];
-    ratio: Ratio;
-    platform: Platform | null;
-  } | null>(null);
+  const [approval, setApproval] = useState<ApprovedGeneration | null>(null);
 
   const [error, setError] = useState("");
 
@@ -127,13 +133,17 @@ export default function GenerationApproval({
 
   const pendingRef = useRef(false);
 
-  const isApproved =
-    approval?.prompt === generationPrompt &&
-    approval.file === selectedFile &&
-    approval.platform === platform &&
-    approval.ratio === ratio &&
-    approval.references.length === references.length &&
-    references.every((f, i) => approval.references[i] === f);
+  const isApproved = isApprovalCurrent(
+    approval,
+    {
+      prompt: generationPrompt,
+      file: selectedFile,
+      references,
+      ratio,
+      platform,
+    },
+    approvalRevision,
+  );
 
   const availability = useGenerationAvailability(true);
   const isGenerating = status === "generating";
@@ -163,11 +173,14 @@ export default function GenerationApproval({
     setError("");
 
     setApproval({
-      prompt: generationPrompt,
-      file: selectedFile,
-      references: [...references],
-      ratio,
-      platform,
+      snapshot: {
+        prompt: generationPrompt,
+        file: selectedFile,
+        references: [...references],
+        ratio,
+        platform,
+      },
+      revision: approvalRevision,
     });
   }
 
@@ -188,10 +201,6 @@ export default function GenerationApproval({
 
   // Remove approval
   function handleCancelApproval() {
-    if (pendingRef.current) {
-      handleCancelGeneration();
-    }
-
     setApproval(null);
     setError("");
     setProgressMessage("");
@@ -202,6 +211,7 @@ export default function GenerationApproval({
     if (
       availability !== "offline" ||
       !isApproved ||
+      !promptValid ||
       isGenerating ||
       pendingRef.current
     ) {
@@ -284,6 +294,9 @@ export default function GenerationApproval({
       const previewUrl = URL.createObjectURL(blob);
 
       // Step 5: Update canvas and generation history
+      pendingRef.current = false;
+      controllerRef.current = null;
+      setIsMockProcessing(false);
       completeGeneration(media, previewUrl);
 
       setProgressMessage("");
@@ -332,16 +345,23 @@ export default function GenerationApproval({
       {/* Approval request */}
       {!isApproved && (
         <div>
-          <h3 className="text-sm font-semibold">Review edit</h3>
-
           <p className="mt-2 text-sm leading-6 text-muted">
             Review your creative instructions before approving generation.
           </p>
 
           <button
             type="button"
+            onClick={onEditInstructions}
+            disabled={instructionsEditingDisabled || isGenerating}
+            className="mt-3 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-foreground transition hover:border-primary/40 hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Review &amp; edit instructions
+          </button>
+
+          <button
+            type="button"
             onClick={handleApprove}
-            disabled={isGenerating || !generationPrompt.trim()}
+            disabled={isGenerating || !generationPrompt.trim() || !promptValid}
             className="mt-4 h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             Approve generation
@@ -363,7 +383,7 @@ export default function GenerationApproval({
           </div>
 
           {/* Real AI generation */}
-          {availability !== "offline" && platform && (
+          {availability !== "offline" && platform && promptValid && (
             <LiveGenerationButton
               generationPrompt={generationPrompt}
               selectedFile={selectedFile}
@@ -452,7 +472,8 @@ export default function GenerationApproval({
                 <button
                   type="button"
                   onClick={handleGenerate}
-                  className="h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover"
+                  disabled={!promptValid}
+                  className="h-12 w-full rounded-xl bg-primary px-5 text-sm font-semibold text-[#07120f] transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {error
                     ? "Try again"
@@ -465,7 +486,8 @@ export default function GenerationApproval({
               <button
                 type="button"
                 onClick={handleCancelApproval}
-                className="text-sm text-muted transition hover:text-red-600"
+                disabled={isGenerating}
+                className="h-12 w-full rounded-xl border border-border bg-surface px-5 text-sm font-semibold text-foreground transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancel approval
               </button>

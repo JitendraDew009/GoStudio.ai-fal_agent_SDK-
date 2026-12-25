@@ -123,6 +123,7 @@ export function PreviewProvider({
         ...edits.current.briefState,
         processed: messages.filter((m) => m.role === "user").length,
       },
+      instructionOverrides: edits.current.instructionOverrides,
     };
     setGeneratedMedia((previous) => [...previous, { ...media, context }]);
 

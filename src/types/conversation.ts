@@ -1,4 +1,4 @@
-import type { CreativeBrief } from "./creative";
+import type { CreativeBrief, InstructionOverrides } from "./creative";
 import type { GeneratedMedia } from "./generation";
 
 export type ConversationMessage = {
@@ -15,6 +15,7 @@ export type ConversationMessage = {
 
 export type Conversation = {
   draft?: string;
+  instructionOverrides?: InstructionOverrides | null;
   useOriginal?: boolean;
   draftReferences?: File[];
   draftReferenceStoragePaths?: string[];
