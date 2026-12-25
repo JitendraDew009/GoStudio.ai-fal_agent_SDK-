@@ -229,7 +229,7 @@ function Workspace({
   return (
     <div className="workspace flex h-dvh min-h-0 overflow-hidden bg-background">
       <AppSidebar
-        key={String(isHistoryOpen) + projectTitle}
+        key={String(isHistoryOpen)}
         collapsed={sidebarCollapsed}
         onToggle={toggleSidebar}
         onNewProject={handleNewProject}

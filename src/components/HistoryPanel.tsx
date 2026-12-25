@@ -172,7 +172,7 @@ export default function HistoryPanel() {
       ? { ...project.conversation, title, updatedAt: new Date().toISOString() }
       : await renameConversation(project.conversation.id, title);
     if (active) edit({ title });
-    else window.dispatchEvent(new Event("studio-saved"));
+    else window.dispatchEvent(new CustomEvent("studio-saved", { detail: conversation }));
     const next = { ...project, conversation };
     setSelectedProject(next);
     setProjects((previous) =>
@@ -283,7 +283,7 @@ export default function HistoryPanel() {
           className="truncate border-t border-border pt-4 text-sm text-muted"
           title={conversation.productImage.name}
         >
-          Saved locally · {conversation.productImage.name}
+          Saved project · {conversation.productImage.name}
         </p>
         <div className="project-actions">
           {!deleteConfirmationOpen &&
@@ -332,7 +332,7 @@ export default function HistoryPanel() {
               </h4>
               <p className="mt-2 text-xs leading-5 text-muted">
                 This permanently removes the saved project and generated
-                versions from this browser.
+                versions from your project history, including cloud storage when connected.
               </p>
               <div className="mt-4 flex gap-2">
                 <button

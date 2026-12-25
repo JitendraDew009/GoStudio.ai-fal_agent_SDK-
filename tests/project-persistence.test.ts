@@ -196,3 +196,35 @@ test("same-account cloud restore downloads source, version and chat attachment b
     source.generatedMedia[0].id,
   );
 });
+
+test("identical bytes in an original and generated version upload only once per save", async (t) => {
+  const conversation = sampleConversation();
+  conversation.messages = [];
+  const original = conversation.productImage;
+  conversation.generatedMedia = [{
+    ...conversation.generatedMedia[0],
+    blob: new Blob([await original.arrayBuffer()], { type: original.type }),
+    mimeType: original.type,
+    fileName: "copy.jpg",
+  }];
+  let uploads = 0;
+  t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo, init?: RequestInit) => {
+    const url = String(input);
+    if (url === "/api/health")
+      return Response.json({ projectPersistence: "supabase" });
+    if (url === "/api/projects/assets") {
+      uploads++;
+      return Response.json({ path: `owner/${conversation.id}/same.jpg` });
+    }
+    if (url === "/api/projects" && init?.method === "PUT") {
+      const stored = JSON.parse(String(init.body)) as PersistedConversation;
+      assert.equal(stored.productImage.path, stored.generatedMedia[0].storagePath);
+      assert.equal("cloudSyncedAt" in stored, false);
+      return Response.json({ success: true });
+    }
+    assert.fail(`Unexpected fetch: ${url}`);
+  });
+  const saved = await saveCloudConversation(conversation);
+  assert.equal(uploads, 1);
+  assert.equal(saved.cloudSyncedAt, saved.updatedAt);
+});

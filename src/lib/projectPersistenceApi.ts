@@ -96,13 +96,24 @@ async function durableConversation(
   conversation: Conversation,
 ): Promise<Conversation> {
   const projectId = conversation.id;
+  // A text-start project or repeated reference can use the same bytes twice.
+  // Deduplicate uploads for this save only; never reuse paths across projects.
+  const uploads = new Map<string, Promise<string>>();
+  async function uploadOnce(file: Blob, name: string) {
+    const key = file.type + ":" + await assetDigest(file);
+    let pending = uploads.get(key);
+    if (!pending) {
+      pending = uploadAsset(projectId, file, name);
+      uploads.set(key, pending);
+    }
+    return pending;
+  }
   const existingProductPath = conversation.productImageStoragePath;
   const productImageStoragePath =
     existingProductPath &&
     (await pathMatchesAsset(conversation.productImage, existingProductPath))
       ? existingProductPath
-      : await uploadAsset(
-          projectId,
+      : await uploadOnce(
           conversation.productImage,
           conversation.productImage.name,
         );
@@ -115,8 +126,7 @@ async function durableConversation(
         ? media.storagePath &&
           (await pathMatchesAsset(media.blob, media.storagePath))
           ? media.storagePath
-          : await uploadAsset(
-              projectId,
+          : await uploadOnce(
               media.blob,
               media.fileName ?? `${media.id}.png`,
             )
@@ -145,7 +155,7 @@ async function durableConversation(
             pathMatchesAsset(file, existingPaths[index]).then((matches) =>
               matches
                 ? (existingPaths[index] ?? "")
-                : uploadAsset(projectId, file, file.name),
+                : uploadOnce(file, file.name),
             ),
         ),
       );
@@ -162,7 +172,7 @@ async function durableConversation(
         ).then((matches) =>
           matches
             ? (conversation.draftReferenceStoragePaths?.[index] ?? "")
-            : uploadAsset(projectId, file, file.name),
+            : uploadOnce(file, file.name),
         ),
     ),
   );
@@ -221,7 +231,7 @@ async function durableConversation(
   const result = await response.json().catch(() => null);
   if (!response.ok || result?.success !== true)
     throw Error(result?.error ?? "Could not save this project to cloud storage.");
-  return { ...durable, updatedAt: stored.updatedAt };
+  return { ...durable, updatedAt: stored.updatedAt, cloudSyncedAt: stored.updatedAt };
 }
 
 async function readStoredAsset(
@@ -289,6 +299,7 @@ async function restoreCloudProject({
     ...project,
     productImage,
     productImageStoragePath: project.productImage.path,
+    cloudSyncedAt: project.updatedAt,
     generatedMedia,
     messages,
     draftReferences,

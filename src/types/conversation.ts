@@ -29,6 +29,8 @@ export type Conversation = {
   // Original product image
   productImage: File;
   productImageStoragePath?: string;
+  // Browser-only marker: a cloud copy of this project was saved successfully.
+  cloudSyncedAt?: string;
 
   // Conversation history
   messages: ConversationMessage[];

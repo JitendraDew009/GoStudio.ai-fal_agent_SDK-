@@ -90,10 +90,10 @@ export function useAutosave(
       setFailure(null);
       const write = async () => {
         try {
-          await saveConversation(snapshot);
+          const savedConversation = await saveConversation(snapshot);
           setSaved(snapshot);
           setSaveError("");
-          window.dispatchEvent(new Event("studio-saved"));
+          window.dispatchEvent(new CustomEvent("studio-saved", { detail: savedConversation }));
           return true;
         } catch (error) {
           setFailure(snapshot);

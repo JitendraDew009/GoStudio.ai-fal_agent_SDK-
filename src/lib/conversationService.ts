@@ -1,5 +1,6 @@
 import { getDatabase } from "./database";
 import type { Conversation } from "@/types/conversation";
+import { shouldUploadMissingProject, singleFlight } from "./projectSync";
 import {
   deleteCloudConversation,
   loadCloudConversations,
@@ -18,8 +19,9 @@ export async function saveConversation(
       ...conversation,
       updatedAt: new Date().toISOString(),
     };
-    await db.put("conversations", local);
     const merged = mergeStoragePaths(local, previous);
+    // Preserve known cloud provenance even if the next network save fails.
+    await db.put("conversations", merged);
     const durable = await saveCloudConversation(merged);
     const saved = {
       ...durable,
@@ -59,6 +61,8 @@ function mergeStoragePaths(current: Conversation, previous?: Conversation) {
     current.productImage.lastModified === previous.productImage.lastModified;
   return {
     ...current,
+    cloudSyncedAt: current.cloudSyncedAt ?? previous.cloudSyncedAt ??
+      (previous.productImageStoragePath ? previous.updatedAt : undefined),
     productImageStoragePath:
       sameProduct
         ? (current.productImageStoragePath ?? previous.productImageStoragePath)
@@ -106,7 +110,7 @@ export async function renameConversation(id: string, title: string) {
 }
 
 // Retrieve all conversations
-export async function getAllConversations(): Promise<Conversation[]> {
+export const getAllConversations = singleFlight(async (): Promise<Conversation[]> => {
   const db = await getDatabase();
 
   try {
@@ -135,13 +139,14 @@ export async function getAllConversations(): Promise<Conversation[]> {
     }
     for (const localProject of cached) {
       if (cloudById.has(localProject.id)) continue;
+      if (!shouldUploadMissingProject(localProject)) continue;
       restored.push(await saveConversation(localProject));
     }
     return restored.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   } finally {
     db.close();
   }
-}
+});
 
 // Retrieve a single conversation by ID
 export async function getConversationById(
