@@ -1,5 +1,7 @@
 # Product Studio
 
+**[Open the live Product Studio demo](https://product-studio-eight-sepia.vercel.app/welcome)**
+
 Product Studio helps sellers turn a product photo or a written idea into campaign imagery they can refine, compare, and download.
 
 ## Problem and solution
@@ -26,11 +28,11 @@ I added sized exports because I often had to reopen a downloaded image in anothe
 
 ## Screenshots
 
-[![Sign-in landing page design with a campaign preview](screenshots/Sign%20in%20Landing%20Page.png)](docs/screenshots/01-sign-in.md)
+[![Product Studio sign-in screen with the Olive skincare campaign preview](screenshots/sign-in-olive.png)](docs/screenshots/01-sign-in.md)
 
 [Open slideshow](docs/screenshots/01-sign-in.md) · [Next screenshot →](docs/screenshots/02-desktop.md)
 
-The gallery opens with the sign-in design, followed by desktop and mobile browser captures and the remaining design concepts.
+The gallery opens with the sign-in screen, followed by desktop and mobile workspace captures and design concepts.
 
 ## Architecture and system design
 

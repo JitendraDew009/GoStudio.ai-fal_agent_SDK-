@@ -1,7 +1,9 @@
 # Sign-in
 
+[Open the live demo](https://product-studio-eight-sepia.vercel.app/welcome)
+
 [← Previous](11-account-concept.md) · 1 / 11 · [Next →](02-desktop.md) · [Back to README](../../README.md#screenshots)
 
-[![Sign-in](../../screenshots/Sign%20in%20Landing%20Page.png)](../../screenshots/Sign%20in%20Landing%20Page.png)
+[![Sign-in screen with the Olive skincare campaign preview](../../screenshots/sign-in-olive.png)](../../screenshots/sign-in-olive.png)
 
-Design concept for the sign-in screen and campaign showcase.
+Browser capture of the sign-in screen with the Olive skincare campaign preview.
