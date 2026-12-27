@@ -1,6 +1,6 @@
 # Mobile workspace
 
-[← Previous](01-desktop.md) · 2 / 11 · [Next →](03-welcome.md) · [Back to README](../../README.md#screenshots)
+[← Previous](02-desktop.md) · 3 / 11 · [Next →](04-welcome.md) · [Back to README](../../README.md#screenshots)
 
 [![Mobile workspace](../assets/workspace-mobile.png)](../assets/workspace-mobile.png)
 

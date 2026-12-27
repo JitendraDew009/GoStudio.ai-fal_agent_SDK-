@@ -12,23 +12,25 @@ Start with a product photo or describe an image in the prompt box. Set a campaig
 
 | Feature | Why it matters |
 | --- | --- |
-| Photo upload, text prompts, and visual references | Start from an existing product or describe a new concept. Reuse logos and reference images from the Library. |
-| Creative assistant and campaign sizes | Turn a plain-language idea into a brief and choose the placement, aspect ratio, and style before spending credits. |
+| Photo upload, text prompts, and Library | Start from a product photo or a written idea. Upload multiple images to the Library, open one in the editor, or drag photos and logos into the chat composer as references. |
+| Conversational assistant and campaign brief | Ask for suggestions, tell the assistant what to keep or remove, and revise the brief and references before approving a new image. |
 | Approved generation and refinement | Generate one image at a time with fal Nano Banana 2.1 and refine the selected version. |
 | Side-by-side comparison, slider, and version history | Check how the product changed, revisit earlier edits, and download the selected result. |
 | Campaign-ready PNG downloads | Pick an Instagram, Facebook, website, or marketplace size. **Crop** automatically fills the selected frame with a centered crop. **Fit** keeps the whole image and fills any unused space with white. |
 | Guided workspace and appearance | A plain-language prompt, labeled controls, and a brief review guide sellers through the workflow. Use Light or System to match your preference, or Dark for a lower-glare background when judging image color and contrast. |
 | Autosave and responsive workspace | Continue work on desktop or mobile, with browser caching and optional hosted project recovery. |
 
+Good campaign ideas take a few rounds to develop. The conversation keeps the selected image version, relevant instructions, and attached references together, so sellers can refine the direction without starting over. They can review the planned changes, revise them in chat, and approve generation when the brief is ready. This avoids spending image credits on every suggestion.
+
 I added sized exports because I often had to reopen a downloaded image in another editor just to make it fit a different website or placement. Once you choose the size and framing, Product Studio prepares the download in one click.
 
 ## Screenshots
 
-[![Desktop workspace comparing an original product photo with a labeled local preview](docs/assets/workspace-desktop.png)](docs/screenshots/01-desktop.md)
+[![Sign-in landing page design with a campaign preview](screenshots/Sign%20in%20Landing%20Page.png)](docs/screenshots/01-sign-in.md)
 
-[Open slideshow](docs/screenshots/01-desktop.md) · [Next screenshot →](docs/screenshots/02-mobile.md)
+[Open slideshow](docs/screenshots/01-sign-in.md) · [Next screenshot →](docs/screenshots/02-desktop.md)
 
-The gallery starts with desktop and mobile browser captures, followed by the design concepts.
+The gallery opens with the sign-in design, followed by desktop and mobile browser captures and the remaining design concepts.
 
 ## Architecture and system design
 

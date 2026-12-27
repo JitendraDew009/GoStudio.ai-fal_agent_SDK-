@@ -1,6 +1,6 @@
 # Desktop workspace
 
-[← Previous](11-account-concept.md) · 1 / 11 · [Next →](02-mobile.md) · [Back to README](../../README.md#screenshots)
+[← Previous](01-sign-in.md) · 2 / 11 · [Next →](03-mobile.md) · [Back to README](../../README.md#screenshots)
 
 [![Desktop workspace](../assets/workspace-desktop.png)](../assets/workspace-desktop.png)
 
